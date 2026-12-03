@@ -913,3 +913,12 @@ body { display: flex; align-items: center; justify-content: center; min-height: 
 
 /* Pending / failed: no View Sync Details row, so the card needs its own bottom padding */
 .sync-card:not(:has(.sync-link)) { padding-bottom: 16px; }
+
+/* Possible Match popup: only the record table scrolls, with a thin scrollbar */
+#compare-dialog .dialog.alert { display: flex; flex-direction: column; overflow: hidden; }
+#compare-dialog .dialog.alert > :not(.pm-scroll) { flex-shrink: 0; }
+#compare-dialog .pm-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 0 24px; scrollbar-width: thin; }
+#compare-dialog .pm-scroll::-webkit-scrollbar { width: 4px; }
+#compare-dialog .pm-scroll::-webkit-scrollbar-thumb { background: #C4C4C4; border-radius: 2px; }
+#compare-dialog .pm-scroll .pm-table { margin: 0; }
+#compare-dialog .dialog-actions { position: static; margin: 0; padding: 0; }

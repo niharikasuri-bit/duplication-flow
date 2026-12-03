@@ -220,7 +220,7 @@
       ])}
       <div class="card">
         <div class="filters">
-          <div class="filter"><label for="f-q">Flag ID or name</label><input class="input" id="f-q" type="search" placeholder="Search flags" value="${esc(ui.q)}" /></div>
+          <div class="filter"><label for="f-q">Flag</label><input class="input" id="f-q" type="search" placeholder="Search flags" value="${esc(ui.q)}" /></div>
           ${select("f-area", "Area", ui.area, uniq(all.map(f => f.area)), "All areas")}
           ${select("f-team", "Team", ui.team, uniq(all.map(f => f.team)), "All teams")}
           ${select("f-collector", "Collector", ui.collector, uniq(all.map(f => f.collector)), "All collectors")}

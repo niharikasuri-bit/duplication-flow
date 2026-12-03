@@ -823,6 +823,7 @@
         <h2 class="dialog-title" id="pm-title">Possible Match Found</h2>
         <p class="dialog-desc" id="pm-desc">We found an existing registration that may belong to this person. Review the details to confirm.</p>
         <p class="match-bar">${m.pct}% Match Found</p>
+        <div class="pm-scroll" tabindex="0" role="region" aria-label="Record comparison">
         <table class="pm-table">
           <caption class="sr-only">Existing record compared with this registration</caption>
           <thead><tr>
@@ -832,6 +833,7 @@
           </tr></thead>
           <tbody>${rows.map(([l, a, b, d]) => `<tr class="${d ? "is-diff" : ""}"><th scope="row">${esc(l)}</th><td>${esc(a)}</td><td>${esc(b)}${d ? '<span class="sr-only"> (different)</span>' : ""}</td></tr>`).join("")}</tbody>
         </table>
+        </div>
         <div class="dialog-actions">
           <button class="btn btn-primary" data-action="same-person" data-i="${state.compareIdx}">Use Matched Registration</button>
           <button class="btn btn-secondary" data-action="continue-current">Continue Current Registration</button>
