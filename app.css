@@ -910,3 +910,7 @@ body { display: flex; align-items: center; justify-content: center; min-height: 
 .hc3 .hc-table tr.is-match th, .hc3 .hc-table tr.is-match td { background: #FFF6DB; font-weight: 400; }
 
 .hc3 .hc-table thead th { font-weight: 700; color: var(--text); }
+
+/* Sync Details: status tag + time on one row; waiting / not sent table first */
+.sd-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sd-status .sd-time { margin-top: 0; }

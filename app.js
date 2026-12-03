@@ -520,6 +520,9 @@
     const ok = syncOk();
     const down = [["Households", ok ? "312" : "309"], ["Beneficiaries", ok ? "1,248" : "1,236"], ["Vaccinations", ok ? "586" : "571"], ["Flags and links", ok ? "4" : "3"]];
     const up = [["Households", "3"], ["Beneficiaries", "9"], ["Vaccinations", "14"]];
+    // Pending and failed: show the records still on the device first, then what the last successful sync moved.
+    const waiting = store.pending > 0;
+    const pill = !ok ? ["error", "Sync failed"] : waiting ? ["warn", "Sync pending"] : ["ok", "Sync succeeded"];
     const table = (cap, rows) => `<table class="sd-table"><caption>${esc(cap)}</caption><tbody>${rows.map(([l, n]) => `<tr><th scope="row">${esc(l)}</th><td>${esc(n)}</td></tr>`).join("")}</tbody></table>`;
     return `<div class="dialog-backdrop" id="sync-dialog" hidden>
       <div class="dialog sd" role="dialog" aria-modal="true" aria-labelledby="sd-title">
@@ -527,9 +530,10 @@
           <h2 class="dialog-title" id="sd-title">Sync Details</h2>
           <button class="dialog-close" data-action="close-sync-details" aria-label="Close">${ICON.close}</button>
         </div>
-        <p class="sync-time-tag sd-time">${ICON.clock}Last synced on ${esc(syncStamp(ok))}</p>
+        <div class="sd-status"><span class="pill pill-${pill[0]} pill-icon">${ICON[{ ok: "ok", warn: "warn", error: "stop" }[pill[0]]]}${pill[1]}</span><span class="sync-time-tag sd-time">${ICON.clock}Last synced on ${esc(syncStamp(ok))}</span></div>
         ${ok ? "" : `<p class="sd-note">The last sync failed. These are the records from the last sync that succeeded.</p>`}
-        <div class="sd-scroll" tabindex="0" aria-label="Records synced">
+        <div class="sd-scroll" tabindex="0" aria-label="Sync records">
+          ${waiting ? table(ok ? "Waiting to be sent" : "Not sent from this device", [["Records", String(store.pending)]]) : ""}
           ${table("Downloaded to this device", down)}
           ${table("Sent from this device", up)}
         </div>
