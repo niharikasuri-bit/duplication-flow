@@ -462,7 +462,7 @@
           <table class="hc-table">
             <caption class="sr-only">Members of ${esc(h.head)}’s household</caption>
             <thead><tr><th scope="col">Beneficiary</th><th scope="col">Age</th><th scope="col">Gender</th></tr></thead>
-            <tbody>${h.members.map(p => `<tr class="${p.id === person.id ? "is-match" : ""}"><th scope="row">${esc(p.name)}</th><td>${esc(ageShort(p.age))}</td><td>${esc(p.gender || "–")}</td></tr>`).join("")}</tbody>
+            <tbody>${h.members.map(p => `<tr class="${p.id === person.id && !p.head ? "is-match" : ""}"><th scope="row">${esc(p.name)}</th><td>${esc(ageShort(p.age))}</td><td>${esc(p.gender || "–")}</td></tr>`).join("")}</tbody>
           </table>
         </div>
       </div>`}
