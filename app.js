@@ -23,7 +23,8 @@
   // ---------- Config ----------
   const ASSIGNED_AREA = "Solimbo";
   const NEARBY_M = 50;            // households compared at creation
-  const STORE_KEY = "duplication-flow-v5";
+  const NEARBY_LIST_M = 200;      // households listed on Search Beneficiary before a search
+  const STORE_KEY = "duplication-flow-v6";
 
   const SCREENS = {
     home:       { name: "Home", desc: "Check the data on this device before you start." },
@@ -33,6 +34,7 @@
     overview:   { name: "Household Overview", desc: "See everyone in this household and record vaccinations." },
     individual: { name: "Individual Details", desc: "Add the details of the person you are registering." },
     matches:    { name: "Existing Matches", desc: "Select the record that matches the person you are registering." },
+    hhMatches:  { name: "Existing Matches", desc: "Select the household that matches the one you are registering." },
     reason:     { name: "Add as New Person", desc: "Tell us why this is a different person." },
     flagReason: { name: "Flag Vaccination Record", desc: "Tell your supervisor why this record is wrong." },
     reasonHH:   { name: "Create New Household", desc: "Tell us why this is a different household." },
@@ -65,6 +67,10 @@
     { id: "hh-6", head: "Aissatou Barry", m: 45, late: true, members: [
       { id: "p-61", name: "Aissatou Barry", gender: "Female", age: Y(26), head: true },
       { id: "p-62", name: "Alpha Barry", gender: "Male", age: Y(1, 4), status: "pending" }
+    ] },
+    { id: "hh-8", head: "Aissata Barry", m: 30, late: true, members: [
+      { id: "p-81", name: "Aissata Barry", gender: "Female", age: Y(24), head: true },
+      { id: "p-82", name: "Oumar Barry", gender: "Male", age: Y(2, 1), status: "pending" }
     ] },
     { id: "hh-4", head: "Seydou Kamara", m: 60, members: [
       { id: "p-41", name: "Seydou Kamara", gender: "Male", age: Y(38), head: true },
@@ -120,6 +126,12 @@
   const LAST_OK = "Today, 08:10", LAST_GOOD_BEFORE = "Yesterday, 17:40";
   const syncOk = () => store.synced;
   const lastOk = ok => (ok ? LAST_OK : LAST_GOOD_BEFORE);
+  // "3 Dec | 08:10": date and time of the last successful sync, shown in the time tag.
+  const syncStamp = ok => {
+    const d = new Date(); if (!ok) d.setDate(d.getDate() - 1);
+    const time = (ok ? LAST_OK : LAST_GOOD_BEFORE).split(", ")[1];
+    return `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })} | ${time}`;
+  };
   // Households registered by other workers since the last successful registration sync.
   const deviceHouseholds = () => store.households.filter(h => !(h.late && !store.synced));
   const findHH = id => store.households.find(h => h.id === id);
@@ -142,9 +154,11 @@
     compareOpen: false,
     reasonFor: "person",      // W9a person | W9b household
     hhMatch: null,            // nearest similar household when creating a household
+    hhList: [],               // nearby households shown on the Existing matches list
     manyOpen: false,          // "N Matches Found" alert       // W7 alert open over Individual Details or the matches list
     reason: { why: "", supervisor: false },
     memberId: null,
+    highlightId: null,        // person searched for, highlighted on Household Overview
     errors: {}
   };
 
@@ -262,12 +276,13 @@
     for (const h of deviceHouseholds()) {
       // A match on the household head wins over a match on a member.
       const headRes = searchName(q, h.head);
-      let best = headRes ? { ...headRes, matched: h.head, byHead: true } : null;
+      const headP = h.members.find(p => p.head) || {};
+      let best = headRes ? { ...headRes, matched: h.head, pid: headP.id, byHead: true } : null;
       if (!best) {
         for (const p of h.members) {
           if (p.head) continue;
           const r = searchName(q, p.name);
-          if (r && (!best || r.score > best.score || (r.score === best.score && best.fuzzy && !r.fuzzy))) best = { ...r, matched: p.name, byHead: false };
+          if (r && (!best || r.score > best.score || (r.score === best.score && best.fuzzy && !r.fuzzy))) best = { ...r, matched: p.name, pid: p.id, byHead: false };
         }
       }
       if (best) out.push({ h, ...best });
@@ -338,6 +353,11 @@
     minus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     alertWarn: '<svg class="dialog-icon" viewBox="0 0 48 44" aria-hidden="true"><path d="M24 1 47 43H1z" fill="#B91900"/><path d="M24 15v14" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="36" r="2.6" fill="#fff"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    familySm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>',
+    house: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3L12 3z"/></svg>',
+    chevDown: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    chevRight: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>',
     notFound: '<svg class="empty-art" viewBox="0 0 160 124" fill="none" aria-hidden="true">'
       + '<rect x="34" y="14" width="68" height="84" rx="3" fill="#fff" stroke="#B1B4B6" stroke-width="2"/>'
@@ -414,21 +434,41 @@
     return chips.length ? `<div class="chip-row">${chips.join("")}</div>` : "";
   }
 
-  // Household card used on search results and in the nearby-household check.
-  // showDistance: only in the nearby-household check (Layer 2); search results are name only.
-  // matchTag ("Similar spelling" / "Similar name") sits right next to the matched person's name.
-  function householdCard(h, { matched, matchTag = "", q = "", action = "open-hh", label = "Open Household", showDistance = false } = {}) {
-    const kids = h.members.filter(p => !p.head);
-    const tagFor = name => (matchTag && name === matched ? `<span class="match-tag">${esc(matchTag)}</span>` : "");
-    return `<li><article class="hh-card" aria-labelledby="hh-${h.id}">
-      <div class="hh-top">
-        <h3 class="hh-name" id="hh-${h.id}">${h.head === matched ? highlight(h.head, q) : esc(h.head)}</h3>
-        ${tagFor(h.head)}
-        ${showDistance ? `<span class="hh-dist">${ICON.pin}${h.m} m away</span>` : h.m <= NEARBY_M ? `<span class="hh-dist">${ICON.pin}Nearby</span>` : ""}
+  // Beneficiary card on Search Beneficiary (search results and the nearby list):
+  // name with the match tag top right, household head line, a grey box with "N Members" that opens
+  // a bordered members table, then a divider and a footer with the distance and Open.
+  const openFamilies = new Set();
+  const ageShort = m => (m >= 12 ? plural(Math.floor(m / 12), "year") : plural(m, "month"));
+  function householdCard(h, { pid = "", matchTag = "", q = "" } = {}) {
+    const person = h.members.find(p => p.id === pid) || h.members.find(p => p.head) || { name: h.head, head: true };
+    const n = Math.max(h.size || 0, h.members.length), open = openFamilies.has(h.id);
+    const uid = `${h.id}-${person.id || "head"}`;
+    const ok = matchTag === "Exact match";
+    return `<li><article class="hh-card hc2 hc3" aria-labelledby="hh-${uid}">
+      <div class="hc2-top">
+        <div class="hc3-id">
+          <h3 class="hh-name" id="hh-${uid}">${q ? highlight(person.name, q) : esc(person.name)}</h3>
+          <span class="hc3-dist">${ICON.pin}${h.m} m away</span>
+        </div>
+        ${matchTag ? `<span class="hh-badge ${ok ? "badge-ok" : "badge-warn"}">${ok ? ICON.ok : ICON.warn}${esc(matchTag)}</span>` : ""}
       </div>
-      <p class="hh-sub">Household head · ${plural(h.members.length, "member")}</p>
-      ${kids.length ? `<ul class="hh-members${showDistance ? " secondary-container" : ""}">${kids.map(p => `<li class="${p.name === matched ? "is-match" : ""}"><span class="hh-member-name">${p.name === matched ? highlight(p.name, q) : esc(p.name)}${tagFor(p.name)}</span><span>${esc(p.gender)}, ${esc(ageLabel(p.age))}</span></li>`).join("")}</ul>` : ""}
-      <button class="btn ${showDistance ? "btn-primary" : "btn-secondary"} card-btn" data-action="${action}" data-id="${h.id}" aria-describedby="hh-${h.id}">${esc(label)}</button>
+      <ul class="hc2-lines hc3-lines">
+        <li>${ICON.person}<span>${esc(h.head)} <span class="hc2-muted">(Household head)</span></span></li>
+        ${n === 1 ? `<li>${ICON.house}<span>1 Member</span></li>` : ""}
+      </ul>
+      ${n === 1 ? "" : `<div class="hc3-box">
+        <button class="hc2-acc" data-action="toggle-family" data-id="${h.id}" aria-expanded="${open}" aria-controls="fam-${uid}">${ICON.house}<span>${n} ${n === 1 ? "Member" : "Members"}</span>${ICON.chevDown}</button>
+        <div class="hc-fam hc2-fam" id="fam-${uid}" ${open ? "" : "hidden"}>
+          <table class="hc-table">
+            <caption class="sr-only">Members of ${esc(h.head)}’s household</caption>
+            <thead><tr><th scope="col">Beneficiary</th><th scope="col">Age</th><th scope="col">Gender</th></tr></thead>
+            <tbody>${h.members.map(p => `<tr class="${p.id === person.id ? "is-match" : ""}"><th scope="row">${esc(p.name)}</th><td>${esc(ageShort(p.age))}</td><td>${esc(p.gender || "–")}</td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </div>`}
+      <div class="hc3-foot">
+        <button class="btn btn-secondary hc3-open" data-action="open-hh" data-id="${h.id}" ${pid ? `data-pid="${pid}"` : ""} aria-describedby="hh-${uid}">Open Household</button>
+      </div>
     </article></li>`;
   }
 
@@ -445,12 +485,8 @@
 
   function syncCard() {
     const ok = syncOk();
-    // Compact: status pill + one summary line.
-    const summary = [
-      ok ? `Synced ${LAST_OK.toLowerCase()}` : `Last succeeded ${LAST_GOOD_BEFORE.toLowerCase()}`,
-      `${ok ? "1,248" : "1,236"} records`,
-      `${store.pending} waiting to sync`
-    ];
+    // Sync is all or nothing, so there is no "waiting to sync" count: show when it last synced.
+    // What synced, with numbers, sits in the Sync Details popup.
     let msg = "", btn = "";
     if (ok && store.pending > 0) {
       btn = `<button class="btn btn-secondary btn-sm" data-action="retry-sync">${ICON.sync}Sync Now</button>`;
@@ -467,14 +503,39 @@
     const pending = !failed && store.pending > 0;
     const pill = failed ? ["error", "Sync failed"] : pending ? ["warn", "Sync pending"] : ["ok", "Sync succeeded"];
     return `<section class="card sync-card" aria-labelledby="sync-title">
-      <div class="sync-head">
-        <h2 class="card-title" id="sync-title">Data on this device</h2>
-        <span class="pill pill-${pill[0]}">${pill[1]}</span>
-      </div>
-      <p class="sync-summary">${summary.map(t => `<span>${esc(t)}</span>`).join('<span class="sep" aria-hidden="true"></span>')}</p>
+      <h2 class="card-title" id="sync-title">Data on this device</h2>
+      <dl class="sync-kv">
+        <div><dt>Status</dt><dd><span class="pill pill-${pill[0]} pill-icon">${ICON[{ ok: "ok", warn: "warn", error: "stop" }[pill[0]]]}${pill[1]}</span></dd></div>
+        <div><dt>Last synced</dt><dd>${esc(syncStamp(ok))}</dd></div>
+      </dl>
       ${msg}
       ${btn ? `<div class="sync-actions">${btn}</div>` : ""}
-    </section>`;
+      <button class="sync-link" data-action="sync-details" aria-haspopup="dialog"><span>View Sync Details</span>${ICON.chevRight}</button>
+    </section>
+    ${syncDetailsHtml()}`;
+  }
+
+  // Sync Details popup: what the last successful sync moved, with numbers. Short, with its own scroll.
+  function syncDetailsHtml() {
+    const ok = syncOk();
+    const down = [["Households", ok ? "312" : "309"], ["Beneficiaries", ok ? "1,248" : "1,236"], ["Vaccinations", ok ? "586" : "571"], ["Flags and links", ok ? "4" : "3"]];
+    const up = [["Households", "3"], ["Beneficiaries", "9"], ["Vaccinations", "14"]];
+    const table = (cap, rows) => `<table class="sd-table"><caption>${esc(cap)}</caption><tbody>${rows.map(([l, n]) => `<tr><th scope="row">${esc(l)}</th><td>${esc(n)}</td></tr>`).join("")}</tbody></table>`;
+    return `<div class="dialog-backdrop" id="sync-dialog" hidden>
+      <div class="dialog sd" role="dialog" aria-modal="true" aria-labelledby="sd-title">
+        <div class="dialog-head">
+          <h2 class="dialog-title" id="sd-title">Sync Details</h2>
+          <button class="dialog-close" data-action="close-sync-details" aria-label="Close">${ICON.close}</button>
+        </div>
+        <p class="sync-time-tag sd-time">${ICON.clock}Last synced on ${esc(syncStamp(ok))}</p>
+        ${ok ? "" : `<p class="sd-note">The last sync failed. These are the records from the last sync that succeeded.</p>`}
+        <div class="sd-scroll" tabindex="0" aria-label="Records synced">
+          ${table("Downloaded to this device", down)}
+          ${table("Sent from this device", up)}
+        </div>
+        <div class="dialog-actions"><button class="btn btn-primary" data-action="close-sync-details">Close</button></div>
+      </div>
+    </div>`;
   }
 
   // W11: thin banner under the Back / Help row on every inner screen.
@@ -558,9 +619,10 @@
           : p.status === "not"
             ? `<button class="btn btn-secondary card-btn" data-action="unable" data-id="${p.id}">Unable to Vaccinate</button>`
             : `<button class="btn btn-primary card-btn" data-action="take-action" data-id="${p.id}">Take Action</button>`;
-        return `<li><article class="member-card" aria-labelledby="m-${p.id}">
+        const searched = p.id === state.highlightId;
+        return `<li><article class="member-card${searched ? " is-searched" : ""}" aria-labelledby="m-${p.id}">
           <div class="member-top">
-            <h3 class="member-name" id="m-${p.id}">${esc(p.name)}</h3>
+            <h3 class="member-name" id="m-${p.id}">${esc(p.name)}${searched ? '<span class="sr-only"> (the person you searched for)</span>' : ""}</h3>
             ${served ? "" : `<button class="edit-link" data-action="not-in-prototype" aria-label="Edit ${esc(p.name)}">${ICON.edit}Edit</button>`}
           </div>
           <p class="member-sub"><span>${esc(p.gender || "Gender not recorded")}</span><span class="sep" aria-hidden="true"></span><span>${esc(ageLabel(p.age))}</span></p>
@@ -636,6 +698,37 @@
           ${state.compareOpen ? compareDialogHtml() : ""}
           ${quickReasonHtml()}`,
         footer: `<button class="btn btn-secondary" data-action="continue-current">Continue Current Registration</button>`
+      };
+    },
+
+    // Several nearby households: "Existing matches" list, same cards as the individual list.
+    hhMatches() {
+      const list = state.hhList, d = state.draftHH || {};
+      const item = (n, i) => {
+        const h = n.h, head = h.members.find(m => m.head) || { name: h.head };
+        return `<li><article class="xm-card" aria-labelledby="xh-${i}">
+          <div class="xm-head">
+            <span class="xm-id" id="xh-${i}">ID ${esc(h.id.toUpperCase())}</span>
+            <span class="xm-pct">${hhPct(n)}% match</span>
+          </div>
+          <dl class="xm-grid">
+            <div><dt>Household head</dt><dd>${esc(head.name)}</dd></div>
+            <div><dt>Head’s gender</dt><dd>${esc(head.gender || "–")}</dd></div>
+            <div><dt>Head’s age</dt><dd>${head.age != null ? esc(ageLabel(head.age)) : "–"}</dd></div>
+            <div><dt>Number of members</dt><dd>${Math.max(h.size || 0, h.members.length)}</dd></div>
+            <div><dt>Distance</dt><dd>${h.m} m away</dd></div>
+          </dl>
+          <div class="xm-actions">
+            <button class="btn btn-primary" data-action="nearby-open" data-id="${h.id}" aria-describedby="xh-${i}">Use This Household</button>
+          </div>
+        </article></li>`;
+      };
+      return {
+        body: `<h1 class="xm-title" id="page-title" tabindex="-1">Existing matches (${list.length})</h1>
+          <p class="xm-desc">Select the household that matches the one you are registering.</p>
+          <ul class="xm-list">${list.map(item).join("")}</ul>
+          ${quickReasonHtml()}`,
+        footer: `<button class="btn btn-secondary" data-action="nearby-new">Create New Household</button>`
       };
     },
 
@@ -752,7 +845,14 @@
     const q = state.query.trim();
     const hits = searchHouseholds(q);
     const meta = "";   // sync failure is shown once, in the banner at the top
-    if (!hits) return meta;
+    // Before a search: households near the worker, closest first.
+    if (!hits) {
+      if (q) return meta;
+      const near = deviceHouseholds().filter(h => h.m <= NEARBY_LIST_M).sort((a, b) => a.m - b.m);
+      const people = near.reduce((s, h) => s + Math.max(h.size || 0, h.members.length), 0);
+      return `<p class="search-meta" role="status">${people} ${people === 1 ? "beneficiary" : "beneficiaries"} found nearby</p>
+        <ul class="hh-list">${near.map(h => householdCard(h)).join("")}</ul>`;
+    }
     if (!hits.length) {
       return `${meta}<div class="empty" role="status">
         ${ICON.notFound}
@@ -761,7 +861,7 @@
       </div>`;
     }
     return `${meta}<p class="search-meta" role="status">${hits.length} ${hits.length === 1 ? "beneficiary" : "beneficiaries"} found</p>
-      <ul class="hh-list">${hits.map(r => { const full = !r.fuzzy && tokens(q).every(t => tokens(r.matched).includes(t)); return householdCard(r.h, { matched: r.matched, matchTag: r.fuzzy ? "Similar spelling" : full ? "Exact match" : "", q: r.fuzzy ? "" : q }); }).join("")}</ul>
+      <ul class="hh-list">${hits.map(r => { const full = !r.fuzzy && tokens(q).every(t => tokens(r.matched).includes(t)); return householdCard(r.h, { pid: r.pid, matchTag: r.fuzzy ? "Similar spelling" : full ? "Exact match" : "", q: r.fuzzy ? "" : q }); }).join("")}</ul>
       <p class="none-line">Not in this list? Register a new beneficiary.</p>`;
   }
   // Register unlocks only once a search has run.
@@ -774,15 +874,15 @@
 
   // ---------- Dialogs ----------
   let nearby = [];
+  const hhPct = n => Math.min(99, Math.round(n.s * 85 + (1 - n.h.m / NEARBY_M) * 15));
   // Same table as Possible Match Found: the existing household next to the one being created.
   function nearbyTableHtml(n) {
     const h = n.h, p = state.person, d = state.draftHH || {};
     const head = h.members.find(m => m.head) || { name: h.head };
     const newAge = personMonths(p);
-    const pct = Math.min(99, Math.round(n.s * 85 + (1 - h.m / NEARBY_M) * 15));
+    const pct = hhPct(n);
     const rows = [
       ["Household Head", head.name, p.name.trim(), nameSim(head.name, p.name) < 0.99],
-      ...(n.matched !== head.name ? [["Similar Name", n.matched, p.name.trim(), true]] : []),
       ["Head’s Gender", head.gender || "–", p.gender || "–", !!(head.gender && p.gender && head.gender !== p.gender)],
       ["Head’s Age", head.age != null ? ageLabel(head.age) : "–", ageLabel(newAge), head.age != null && head.age !== newAge],
       ["Number of Members", String(h.members.length), String(d.size || "–"), String(h.members.length) !== String(d.size)],
@@ -797,20 +897,34 @@
             <th scope="col">This registration</th>
           </tr></thead>
           <tbody>${rows.map(([l, a, b, x]) => `<tr class="${x ? "is-diff" : ""}"><th scope="row">${esc(l)}</th><td>${esc(a)}</td><td>${esc(b)}${x ? '<span class="sr-only"> (different)</span>' : ""}</td></tr>`).join("")}</tbody>
-        </table>
-        ${nearby.length > 1 ? `<button class="btn btn-primary nearby-use" data-action="nearby-open" data-id="${h.id}">Use This Household</button>` : ""}`;
+        </table>`;
   }
   function nearbyDialogHtml() {
     if (!nearby.length) return "";
+    if (nearby.length > 1) {
+      const n = nearby.length;
+      return `<div class="dialog-backdrop" id="nearby-dialog">
+      <div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="nearby-title" aria-describedby="nearby-desc">
+        <button class="dialog-close" data-action="close-nearby" aria-label="Close">${ICON.close}</button>
+        ${ICON.alertWarn}
+        <h2 class="dialog-title" id="nearby-title">${n} Matches Found</h2>
+        <p class="dialog-desc" id="nearby-desc">We found <strong>${n}</strong> households within ${NEARBY_M} m with a similar head name. Review the households and select the correct one, or create a new household.</p>
+        <div class="dialog-actions">
+          <button class="btn btn-primary" data-action="view-hh-matches">View Matches</button>
+          <button class="btn btn-secondary" data-action="nearby-new">Create New Household</button>
+        </div>
+      </div>
+    </div>`;
+    }
     return `<div class="dialog-backdrop" id="nearby-dialog">
       <div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="nearby-title" aria-describedby="nearby-desc">
         <button class="dialog-close" data-action="close-nearby" aria-label="Close">${ICON.close}</button>
         ${ICON.alertWarn}
         <h2 class="dialog-title" id="nearby-title">Household May Already Exist</h2>
-        <p class="dialog-desc" id="nearby-desc">${nearby.length === 1 ? "A household" : `${nearby.length} households`} within ${NEARBY_M} m ${nearby.length === 1 ? "has" : "have"} someone with a similar name. Is this one of these households?</p>
-        ${nearby.map(n => nearbyTableHtml(n)).join("")}
+        <p class="dialog-desc" id="nearby-desc">A household within ${NEARBY_M} m has someone with a similar name. Is this one of these households?</p>
+        ${nearbyTableHtml(nearby[0])}
         <div class="dialog-actions">
-          ${nearby.length === 1 ? `<button class="btn btn-primary" data-action="nearby-open" data-id="${nearby[0].h.id}">Use This Household</button>` : ""}
+          <button class="btn btn-primary" data-action="nearby-open" data-id="${nearby[0].h.id}">Use This Household</button>
           <button class="btn btn-secondary" data-action="nearby-new">Create New Household</button>
         </div>
       </div>
@@ -944,9 +1058,8 @@
         <button class="icon-btn" data-action="not-in-prototype" aria-label="Menu">${ICON.menu}</button>
         <button class="area-btn" data-action="not-in-prototype" aria-haspopup="menu">${esc(ASSIGNED_AREA)}${ICON.caret}</button>
       </header>
-      ${inner ? `<div class="app-bar">
+      ${inner ? `<div class="app-bar is-compact">
           <button class="back-btn" data-action="back">${ICON.back}Back</button>
-          <button class="help-btn" data-action="help" aria-haspopup="dialog">Help${ICON.help}</button>
         </div>${state.route === "overview" ? "" : sysBanner()}` : ""}
       <div class="body body-${state.route}" id="screen-body">${view.tag ? tagPill(view.tag) : ""}${withDescription(view.body)}</div>
       ${view.footer ? `<footer class="footer">${view.footer}</footer>` : ""}
@@ -970,7 +1083,7 @@
 
   // Page description sits directly under the page title (same pattern as polio-app).
   function withDescription(body) {
-    if (["home", "success", "matches"].includes(state.route)) return body;
+    if (["home", "success", "matches", "hhMatches"].includes(state.route)) return body;
     return body.replace("</h1>", `</h1><p class="page-desc" id="page-desc">${esc(screen().desc)}</p>`);
   }
 
@@ -1055,7 +1168,7 @@
       const d = state.draftHH;
       const id = `hh-${Date.now()}`;
       store.households.unshift({ id, head: rec.name, size: Number(d.size) || 1, m: 0, lat: 8.48402, lng: -13.22994, accuracy: 6, members: [rec], meta: { searchTerm: d.searchTerm, candidates: d.candidates, tags: recordTags() } });
-      state.hhId = id;
+      state.hhId = id; state.highlightId = null;
       state.draftHH = null;
       queueUpload();
       state.history = state.history.slice(0, state.history.lastIndexOf("search") + 1);
@@ -1087,7 +1200,7 @@
     "not-in-prototype"() { toast("This isn’t part of the prototype."); },
 
     // W1
-    "start-search"() { state.query = ""; go("search"); },
+    "start-search"() { state.query = ""; openFamilies.clear(); go("search"); },
     "retry-sync"() {
       if (store.retryWorks) {
         store.synced = true; store.hold = false; store.pending = 0; store.retryFailed = false; store.continued = false;
@@ -1098,13 +1211,26 @@
         toast("Sync failed again. Try again, or continue without sync.");
       }
     },
+    "sync-details"() { openDialog("sync-dialog"); },
+    "close-sync-details"() { closeDialog("sync-dialog"); },
     "continue-failed"() {
       store.continued = true; save(); render({ focusTitle: false });
       toast("Continuing without the latest data. New records are checked again once they sync.");
     },
 
     // W3
-    "open-hh"(btn) { state.hhId = btn.dataset.id; go("overview"); },
+    // From a search result the searched person is highlighted on Household Overview.
+    "open-hh"(btn) {
+      state.hhId = btn.dataset.id; state.highlightId = btn.dataset.pid || null;
+      go("overview");
+      document.querySelector(".member-card.is-searched")?.scrollIntoView({ block: "center" });
+    },
+    "toggle-family"(btn) {
+      const list = document.getElementById(btn.getAttribute("aria-controls"));
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", String(open)); list.hidden = !open;
+      open ? openFamilies.add(btn.dataset.id) : openFamilies.delete(btn.dataset.id);
+    },
     register() {
       const hits = searchHouseholds(state.query.trim()) || [];
       state.hhMatch = null;
@@ -1126,15 +1252,16 @@
     },
     "close-nearby"() { nearby = []; render({ focusTitle: false }); },
     "nearby-open"(btn) {
-      nearby = []; state.draftHH = null; state.hhId = btn.dataset.id;
+      nearby = []; state.draftHH = null; state.hhId = btn.dataset.id; state.highlightId = null;
       state.history = state.history.slice(0, state.history.lastIndexOf("search") + 1);
       state.route = "overview"; render();
       toast("Opened the existing household. No new household created.");
     },
     // No, Create New Household: save the head and create the household.
     // Create New Household: weak match -> one-tap reason; strong -> W9b reason screen with a second confirm.
+    "view-hh-matches"() { state.hhList = nearby; nearby = []; go("hhMatches"); },
     "nearby-new"() {
-      const top = nearby[0];
+      const top = nearby[0] || state.hhList[0];
       state.hhMatch = { head: top.h.head, matched: top.matched, m: top.h.m, tier: top.s >= 0.9 ? "Strong" : "Low" };
       state.reasonFor = "household"; state.reason = { why: "", supervisor: false };
       nearby = [];
@@ -1164,10 +1291,10 @@
       });
       if (!ok) return;
       if (state.draftHH) {
+        // Household check: the new head's name against the HEAD names of households within 50 m (not other members).
         nearby = deviceHouseholds().filter(h => h.m <= NEARBY_M).map(h => {
-          let best = null;
-          for (const m of h.members) { const s = nameSim(p.name, m.name); if (s >= 0.8 && (!best || s > best.s)) best = { s, matched: m.name }; }
-          return best && { h, ...best };
+          const s = nameSim(p.name, h.head);
+          return s >= 0.8 && { h, s, matched: h.head };
         }).filter(Boolean).sort((a, b) => b.s - a.s);
         if (nearby.length) return render({ focusTitle: false });
         return savePerson();
@@ -1255,6 +1382,7 @@
     else if (e.target.id === "help-sheet") closeHelp();
     else if (e.target.id === "quick-dialog") closeDialog("quick-dialog");
     else if (e.target.id === "confirm-dialog") closeDialog("confirm-dialog");
+    else if (e.target.id === "sync-dialog") closeDialog("sync-dialog");
   });
 
   // Form fields write straight into state; no re-render, so focus is kept.
@@ -1296,7 +1424,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!document.getElementById("help-sheet")?.hidden) closeHelp();
-    ["quick-dialog", "confirm-dialog"].forEach(id => { const d = document.getElementById(id); if (d && !d.hidden) closeDialog(id); });
+    ["quick-dialog", "confirm-dialog", "sync-dialog"].forEach(id => { const d = document.getElementById(id); if (d && !d.hidden) closeDialog(id); });
     if (document.getElementById("nearby-dialog")) ACTIONS["close-nearby"]();
     if (document.getElementById("compare-dialog")) ACTIONS["close-compare"]();
     if (document.getElementById("many-dialog")) ACTIONS["close-many"]();
@@ -1326,7 +1454,7 @@
   demo?.addEventListener("click", e => {
     if (e.target.id !== "demo-reset") return;
     store = freshStore(); save();
-    Object.assign(state, { route: "home", history: [], query: "", hhId: null, draftHH: null, person: blankPerson(), matches: [], errors: {} });
+    Object.assign(state, { route: "home", history: [], query: "", hhId: null, highlightId: null, draftHH: null, person: blankPerson(), matches: [], errors: {} });
     nearby = [];
     render({ focusTitle: false });
   });

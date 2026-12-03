@@ -12,14 +12,14 @@
  */
 (() => {
   "use strict";
-  const STORE_KEY = "duplication-district-v5";
+  const STORE_KEY = "duplication-district-v6";
   // District supervisor responses, shared with the desktop supervisor (worker → district supervisor → supervisor).
-  const DS_KEY = "duplication-ds-responses-v3";
+  const DS_KEY = "duplication-ds-responses-v4";
   // Flags the district supervisor has already reviewed. Only these reach the supervisor.
   const SEED_DS = () => ({
     "FLG-1040": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "Two teams covered Muhammad Bah’s area on the same day.", at: "Today, 11:05" },
     "FLG-1038": { decision: "Not a duplicate", reason: "Twins or siblings", comment: "The caregiver showed both birth cards.", at: "Today, 10:40" },
-    "FLG-1036": { decision: "Confirmed", reason: "Same person, name spelled differently", comment: "", at: "Today, 10:12" },
+    "FLG-1036": { decision: "Confirmed", reason: "Same beneficiary, name spelled differently", comment: "", at: "Today, 10:12" },
     "FLG-1035": { decision: "Not a duplicate", reason: "Different families living close by", comment: "The heads are cousins.", at: "Yesterday, 17:30" },
     "FLG-1024": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "", at: "Yesterday, 16:05" }
   });
@@ -31,8 +31,8 @@
       "Not a duplicate": ["Different families living close by", "Heads have similar names", "Household moved or split", "Other"]
     },
     individual: {
-      Confirmed: ["Same person, name spelled differently", "Same person, details entered differently", "Registered while the phone was not synced", "Other"],
-      "Not a duplicate": ["Twins or siblings", "Different people with similar names", "Caregiver confirmed they are different", "Other"]
+      Confirmed: ["Same beneficiary, name spelled differently", "Same beneficiary, details entered differently", "Registered while the phone was not synced", "Other"],
+      "Not a duplicate": ["Twins or siblings", "Different beneficiaries with similar names", "Caregiver confirmed they are different", "Other"]
     },
     delivery: {
       Confirmed: ["Same child vaccinated twice", "Vaccinated while the phone was not synced", "Two teams visited the same household", "Other"],
@@ -42,7 +42,7 @@
   const reasonsFor = (f, d) => (DECISION_REASONS[f.type] || DECISION_REASONS.individual)[d] || [];
   const ROOT_CAUSES = ["Sync failed", "Spelling", "Info mismatch", "Area overlap", "Other"];
   const TIER_RANK = { Definite: 3, Strong: 2, Low: 1 };
-  const ISSUE = { delivery: "Possible double vaccination", household: "Possible duplicate household", individual: "Possible duplicate person" };
+  const ISSUE = { delivery: "Possible double vaccination", household: "Possible duplicate household", individual: "Possible duplicate beneficiary" };
   const DELIVERY_CAUSES = ["Sync failed", "Area overlap", "Other"];
 
   // ---------- Demo flags (same as the desktop supervisor) ----------
@@ -109,7 +109,7 @@
     },
     {
       id: "FLG-1031", type: "individual", tier: "Definite", status: "Confirmed", area: "Solimbo", team: "Team 1", collector: "A. Sesay", raised: "20 Nov 2026", source: "Worker added as new despite a match",
-      title: "Mariama Camara and Mariatu Camara", household: "Fatoumata Camara", signals: ["Same ID number", "Similar name", "Same age"], rootCause: "Same person, name spelled differently",
+      title: "Mariama Camara and Mariatu Camara", household: "Fatoumata Camara", signals: ["Same ID number", "Similar name", "Same age"], rootCause: "Same beneficiary, name spelled differently",
       a: { id: "IND-50211", name: "Mariama Camara", gender: "Female", age: "4 years 0 months", dob: "12/11/2022", mobile: "–", idNo: "BC-77120", by: "A. Sesay (Team 1)", at: "12 Nov 2026", sync: "Succeeded" },
       b: { id: "IND-51980", name: "Mariatu Camara", gender: "Female", age: "4 years 0 months", dob: "12/11/2022", mobile: "–", idNo: "BC-77120", by: "M. Kargbo (Team 1)", at: "19 Nov 2026", sync: "Succeeded" }
     },
@@ -175,7 +175,7 @@
           <p class="progress-text"><span>${done} reviewed</span> · ${n} flag${n === 1 ? "" : "s"} to review</p>
           <div class="dq-metrics">
             <div class="dq-metric dq-total"><span class="dq-mval">${total}</span><span class="dq-mlbl">Total flagged</span></div>
-            ${[["delivery", "Double vaccinations"], ["household", "Duplicate households"], ["individual", "Duplicate people"]].map(([t, l]) => `<div class="dq-metric"><span class="dq-mval">${store.flags.filter(f => f.type === t).length}</span><span class="dq-mlbl">${l}</span></div>`).join("")}
+            ${[["delivery", "Double vaccinations"], ["household", "Duplicate households"], ["individual", "Duplicate beneficiaries"]].map(([t, l]) => `<div class="dq-metric"><span class="dq-mval">${store.flags.filter(f => f.type === t).length}</span><span class="dq-mlbl">${l}</span></div>`).join("")}
           </div>
         </div>
         <ul class="home-tiles">
@@ -218,19 +218,41 @@
   }
 
   // Field-by-field comparison, inventory style: Record A box (grey) next to Record B box (tinted by match).
+  // Every row is compared (same rules as the desktop review).
   function kind(a, b, k) {
-    if (k === false) return "";
     if (String(a) === String(b)) return "same";
+    if (k === "day") return String(a).split(",")[0] === String(b).split(",")[0] ? "similar" : "diff";
     return k === "similar" ? "similar" : "diff";
   }
-  const KIND_LABEL = { same: "Same", similar: "Similar", diff: "Different" };
   // Same table as the worker app's Possible Match Found alert: field | A | B, differences highlighted.
+  // Proper table: Detail | Record 1 | Record 2 | Result (icon), group rows per person, totals in the last row.
+  const RESULT = { same: "Match", similar: "Similar", diff: "No match" };
+  const RES_ICON = {
+    same: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    similar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5c2.3-2 4.7-2 7 0s4.7 2 7 0M5 15.5c2.3-2 4.7-2 7 0s4.7 2 7 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    diff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+  };
+  // Summary bar for everything on top, then one table per section ("#" rows start a section).
   function compareTable(rows, ha, hb, caption) {
-    return `<table class="pm-table dq-table">
-        <caption class="sr-only">${esc(caption)}</caption>
-        <thead><tr><th scope="col"><span class="sr-only">Field</span></th><th scope="col">${ha}</th><th scope="col">${hb}</th></tr></thead>
-        <tbody>${rows.map(([l, a, b, k]) => { const m = kind(a, b, k); return `<tr class="${m ? `mt-${m}` : ""}"><th scope="row">${esc(l)}</th><td>${esc(a)}</td><td>${esc(b)}${m ? `<span class="sr-only"> (${KIND_LABEL[m].toLowerCase()})</span>` : ""}</td></tr>`; }).join("")}</tbody>
+    const groups = [];
+    rows.forEach(r => { if (r[0] === "#") groups.push({ title: r[1], rows: [] }); else { if (!groups.length) groups.push({ title: "", rows: [] }); groups[groups.length - 1].rows.push(r); } });
+    const ks = rows.filter(r => r[0] !== "#").map(([, a, b, k]) => kind(a, b, k)).filter(Boolean), n = k => ks.filter(x => x === k).length;
+    const summary = `<div class="dq-sum"><p><b>${n("same")} of ${ks.length}</b> details match</p>
+      <div class="dq-bar" aria-hidden="true">${["same", "similar", "diff"].map(k => `<span class="k-${k}" style="width:${ks.length ? n(k) / ks.length * 100 : 0}%"></span>`).join("")}</div>
+      <ul class="dq-counts">${["same", "similar", "diff"].map(k => `<li class="k-${k}">${RES_ICON[k]}${n(k)} ${RESULT[k]}</li>`).join("")}</ul></div>`;
+    const table = g => {
+      const gk = g.rows.map(([, a, b, k]) => kind(a, b, k)).filter(Boolean);
+      return `${g.title ? `<div class="dq-ghead"><h3>${esc(g.title)}</h3>${gk.length ? `<span>${gk.filter(x => x === "same").length} of ${gk.length} match</span>` : ""}</div>` : ""}
+      <table class="dq-cmp">
+        <caption class="sr-only">${esc(g.title ? `${g.title}: ${caption}` : caption)}</caption>
+        <thead><tr><th scope="col">Detail</th><th scope="col">${ha}</th><th scope="col">${hb}</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead>
+        <tbody>${g.rows.map(([l, a, b, k]) => {
+          const m = kind(a, b, k);
+          return `<tr class="${m ? `mt-${m}` : ""}"><th scope="row">${esc(l)}</th><td>${esc(a)}</td><td>${esc(b)}</td><td class="rc-cell ${m ? `rc-${m}` : "rc-none"}">${m ? `${RES_ICON[m]}<span class="sr-only">${RESULT[m]}</span>` : '<span aria-hidden="true">–</span><span class="sr-only">Not compared</span>'}</td></tr>`;
+        }).join("")}</tbody>
       </table>`;
+    };
+    return `${summary}${groups.map(table).join("")}`;
   }
   // One sync notice, same component and wording in the desktop and mobile review.
   const lastSync = s => { const m = /Last succeeded (.+)$/.exec(String(s || "")); return m ? m[1] : ""; };
@@ -254,17 +276,16 @@
         <div><dt>Match</dt><dd>${tierPill(f.tier)}</dd></div>
       </dl>
     </div>`;
-  const LEGEND = `<ul class="dq-legend" aria-label="Highlight key"><li class="k-same">Same</li><li class="k-similar">Similar</li><li class="k-diff">Different</li></ul>`;
-  const section = (title, inner, legend = true) => `<section class="card dq-block"><h2 class="dq-section">${title}</h2>${legend ? LEGEND : ""}${inner}</section>`;
+  const section = (title, inner) => `<section class="card dq-block"><h2 class="dq-section">${title}</h2>${inner}</section>`;
   const doneCard = f => f.status !== "Open" ? `<div class="card dq-done">${statusPill(f.status)}<p>Reason for decision: ${esc(f.rootCause || "–")}</p>${f.comment ? `<p>${esc(f.comment)}</p>` : ""}</div>` : "";
 
   function reviewDelivery(f) {
     const done = f.status !== "Open", [d1, d2] = f.deliveries;
-    const rows = [["Child", d1.person || f.title, d2.person || f.title, "similar"], ["Gender", f.gender, f.gender], ["Age", f.age, f.age], ["Vaccinated", d1.time, d2.time, false]];
+    const rows = [["Child", d1.person || f.title, d2.person || f.title, "similar"], ["Gender", f.gender, f.gender], ["Age", f.age, f.age], ["Vaccinated", d1.time, d2.time, "day"]];
     return {
       title: "Review Duplicates",
       body: `${flagHead(f)}
-        ${section("Vaccinations", compareTable(rows, "Record 1", "Record 2", "Record 1 compared with record 2"))}
+        ${section("Compare records", compareTable(rows, "Record 1", "Record 2", "Record 1 compared with record 2"))}
         ${doneCard(f)}`,
       footer: done ? "" : `<button class="btn btn-primary" data-action="decide" data-d="Confirmed">Confirm Double Vaccination</button>
         <button class="btn btn-secondary" data-action="decide" data-d="Not a duplicate">Not a Duplicate</button>`
@@ -274,24 +295,20 @@
     if (flag().type === "delivery") return reviewDelivery(flag());
     const f = flag(), isHH = f.type === "household", done = f.status !== "Open";
     const rows = isHH
-      ? [["Household head", f.a.head, f.b.head, "similar"], ["Number of members", f.a.members, f.b.members], ["Created", f.a.at, f.b.at, false]]
-      : [["Full name", f.a.name, f.b.name, "similar"], ["Gender", f.a.gender, f.b.gender], ["Age", f.a.age, f.b.age, "similar"], ["Date of birth", f.a.dob, f.b.dob, "similar"], ["ID number", f.a.idNo, f.b.idNo], ["Created", f.a.at, f.b.at, false]];
+      ? [["#", "Household"], ["Household head", f.a.head, f.b.head, "similar"], ["Number of members", f.a.members, f.b.members], ["Created", f.a.at, f.b.at, "day"]]
+      : [["Full name", f.a.name, f.b.name, "similar"], ["Gender", f.a.gender, f.b.gender], ["Age", f.a.age, f.b.age, "similar"], ["Date of birth", f.a.dob, f.b.dob, "similar"], ["ID number", f.a.idNo, f.b.idNo], ["Created", f.a.at, f.b.at, "day"]];
     const parse = s => { if (!s || s === "–") return null; const [name, g, age] = s.split(", "); return { name, gender: { F: "Female", M: "Male" }[g] || g, age }; };
-    const people = isHH ? `<table class="pm-table dq-table dq-people-table">
-        <caption class="sr-only">People in both households</caption>
-        <thead><tr><th scope="col">Record 1</th><th scope="col">Record 2</th></tr></thead>
-        <tbody>${(f.pairs || []).map(p => {
-          const a = parse(p.a), b = parse(p.b);
-          const m = b ? (a.name === b.name && a.age === b.age ? "same" : "similar") : "";
-          const cell = x => x ? `<span class="dq-pname">${esc(x.name)}</span><span class="dq-pmeta">${esc(x.gender)}, ${esc(x.age)}</span>` : `<span class="dq-pmeta">No match</span>`;
-          return `<tr class="${m ? `mt-${m}` : ""}"><td>${cell(a)}</td><td>${cell(b)}</td></tr>`;
-        }).join("")}</tbody>
-      </table>` : "";
+    // Family details sit in the same left-right table as the household, one group per person.
+    if (isHH) (f.pairs || []).forEach((p, i) => {
+      const pa = parse(p.a), pb = parse(p.b);
+      rows.push(["#", `Member ${i + 1}`], ...(pb
+        ? [["Name", pa.name, pb.name, "similar"], ["Gender", pa.gender, pb.gender], ["Age", pa.age, pb.age, "similar"]]
+        : [["Name", pa.name, "Not in record 2"], ["Gender", pa.gender, "–"], ["Age", pa.age, "–"]]));
+    });
     return {
       title: "Review Duplicates",
       body: `${flagHead(f)}
-        ${section(isHH ? "Households" : "People", compareTable(rows, `Record 1<span class="pm-id">${esc(f.a.id)}</span>`, `Record 2<span class="pm-id">${esc(f.b.id)}</span>`, "Record 1 compared with record 2"))}
-        ${isHH ? section("People in both households", people, false) : ""}
+        ${section("Compare records", compareTable(rows, `Record 1<span class="pm-id">${esc(f.a.id)}</span>`, `Record 2<span class="pm-id">${esc(f.b.id)}</span>`, "Record 1 compared with record 2"))}
         ${doneCard(f)}`,
       footer: done ? "" : `<button class="btn btn-primary" data-action="decide" data-d="Confirmed">Confirm Duplicate</button>
         <button class="btn btn-secondary" data-action="decide" data-d="Not a duplicate">Not a Duplicate</button>`
@@ -345,7 +362,6 @@
     $phone.innerHTML = `${homeBar}
       ${v.bar === "home" ? "" : `<div class="app-bar">
           <button class="back-btn" data-action="back">${ICON.back}Back</button>
-          <button class="help-btn" data-action="noop">Help${ICON.help}</button>
         </div>`}
       <div class="body ${v.bar === "home" ? "body-home" : ""}" id="screen-body">
         ${v.title ? `<h1 class="page-title" id="page-title" tabindex="-1">${esc(v.title)}</h1>` : ""}

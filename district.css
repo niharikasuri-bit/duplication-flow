@@ -173,3 +173,35 @@
 /* Home tile: icon and label centred in the tile */
 .home-tile { justify-content: center; padding: 12px 6px; }
 .dq-ctx-sub { display: block; margin-top: 2px; font-size: 14px; line-height: 19px; font-weight: 400; color: var(--text); }
+
+/* Compare records: proper bordered table, result icon column, totals row */
+.dq-ghead { margin-top: 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dq-ghead h3 { font-size: 14px; line-height: 19px; font-weight: 700; color: var(--primary-2); }
+.dq-ghead span { font-size: 12px; line-height: 16px; color: #707070; }
+.dq-sum { margin-top: 12px; padding: 10px 12px; background: #FAFAFA; border: 1px solid var(--border); border-radius: 4px; }
+.dq-sum p { font-size: 14px; line-height: 19px; color: var(--text); }
+.dq-sum b { color: var(--primary-2); }
+.dq-bar { margin-top: 6px; height: 6px; display: flex; border-radius: 3px; overflow: hidden; background: #ECECEC; }
+.dq-bar span { display: block; height: 100%; background: var(--k-c); }
+.dq-counts { list-style: none; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 16px; }
+.dq-counts li { display: inline-flex; align-items: center; gap: 4px; color: var(--k-c); font-weight: 500; }
+.dq-counts svg { width: 14px; height: 14px; }
+.k-same { --k-c: #00703C; } .k-diff { --k-c: #B91900; }
+.dq-key { list-style: none; margin-top: 8px; display: flex; gap: 14px; font-size: 12px; line-height: 16px; }
+.dq-key li { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.dq-key svg, .rc-cell svg { width: 16px; height: 16px; }
+.dq-cmp { width: 100%; margin-top: 6px; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 18px; border: 1px solid var(--border); background: var(--paper); }
+.dq-cmp th, .dq-cmp td { padding: 8px 6px; text-align: left; vertical-align: top; border: 1px solid var(--border); word-break: break-word; }
+.dq-cmp thead th { background: #E4ECEE; color: var(--primary-2); font-size: 12px; line-height: 16px; font-weight: 700; }
+.dq-cmp thead th:nth-child(1) { width: 28%; }
+.dq-cmp thead th:nth-child(4) { width: 32px; }
+.dq-cmp .pm-id { display: block; font-weight: 500; color: #707070; }
+.dq-cmp tbody th[scope="row"] { font-weight: 500; color: var(--primary-2); }
+.dq-cmp tr[class^="mt-"] td:nth-child(2), .dq-cmp tr[class^="mt-"] td:nth-child(3) { background: var(--k-bg); }
+.dq-cmp tr.mt-same { --k-c: #00703C; --k-bg: #F6FCF8; }
+.dq-cmp tr.mt-similar { --k-c: #9E5F00; --k-bg: #FFFAEB; }
+.dq-cmp tr.mt-diff { --k-c: #B91900; --k-bg: #FFF8F7; }
+.rc-cell { text-align: center !important; padding: 8px 0 !important; }
+.rc-same { color: #00703C; } .rc-similar { color: #9E5F00; } .rc-diff { color: #B91900; } .rc-none { color: #707070; }
+.dq-cmp tfoot td { background: #E4ECEE; color: var(--text); }
+.dq-cmp tfoot b { color: var(--primary-2); }

@@ -9,14 +9,14 @@
 (function () {
   "use strict";
 
-  const STORE_KEY = "duplication-supervisor-v9";
+  const STORE_KEY = "duplication-supervisor-v10";
   // District supervisor responses, shared with the desktop supervisor (worker → district supervisor → supervisor).
-  const DS_KEY = "duplication-ds-responses-v3";
+  const DS_KEY = "duplication-ds-responses-v4";
   // Flags the district supervisor has already reviewed. Only these reach the supervisor.
   const SEED_DS = () => ({
     "FLG-1040": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "Two teams covered Muhammad Bah’s area on the same day.", at: "Today, 11:05" },
     "FLG-1038": { decision: "Not a duplicate", reason: "Twins or siblings", comment: "The caregiver showed both birth cards.", at: "Today, 10:40" },
-    "FLG-1036": { decision: "Confirmed", reason: "Same person, name spelled differently", comment: "", at: "Today, 10:12" },
+    "FLG-1036": { decision: "Confirmed", reason: "Same beneficiary, name spelled differently", comment: "", at: "Today, 10:12" },
     "FLG-1035": { decision: "Not a duplicate", reason: "Different families living close by", comment: "The heads are cousins.", at: "Yesterday, 17:30" },
     "FLG-1024": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "", at: "Yesterday, 16:05" }
   });
@@ -31,8 +31,8 @@
       "Not a duplicate": ["Different families living close by", "Heads have similar names", "Household moved or split", "Other"]
     },
     individual: {
-      Confirmed: ["Same person, name spelled differently", "Same person, details entered differently", "Registered while the phone was not synced", "Other"],
-      "Not a duplicate": ["Twins or siblings", "Different people with similar names", "Caregiver confirmed they are different", "Other"]
+      Confirmed: ["Same beneficiary, name spelled differently", "Same beneficiary, details entered differently", "Registered while the phone was not synced", "Other"],
+      "Not a duplicate": ["Twins or siblings", "Different beneficiaries with similar names", "Caregiver confirmed they are different", "Other"]
     },
     delivery: {
       Confirmed: ["Same child vaccinated twice", "Vaccinated while the phone was not synced", "Two teams visited the same household", "Other"],
@@ -108,7 +108,7 @@
     },
     {
       id: "FLG-1031", type: "individual", tier: "Definite", status: "Confirmed", area: "Solimbo", team: "Team 1", collector: "A. Sesay", raised: "20 Nov 2026", source: "Worker added as new despite a match",
-      title: "Mariama Camara and Mariatu Camara", household: "Fatoumata Camara", signals: ["Same ID number", "Similar name", "Same age"], rootCause: "Same person, name spelled differently",
+      title: "Mariama Camara and Mariatu Camara", household: "Fatoumata Camara", signals: ["Same ID number", "Similar name", "Same age"], rootCause: "Same beneficiary, name spelled differently",
       a: { id: "IND-50211", name: "Mariama Camara", gender: "Female", age: "4 years 0 months", dob: "12/11/2022", mobile: "–", idNo: "BC-77120", by: "A. Sesay (Team 1)", at: "12 Nov 2026", sync: "Succeeded" },
       b: { id: "IND-51980", name: "Mariatu Camara", gender: "Female", age: "4 years 0 months", dob: "12/11/2022", mobile: "–", idNo: "BC-77120", by: "M. Kargbo (Team 1)", at: "19 Nov 2026", sync: "Succeeded" }
     },
@@ -163,7 +163,7 @@
   const tag = (text, kind) => `<span class="tag tag-${kind}">${esc(text)}</span>`;
   const tierTag = t => t ? tag(t, { Definite: "error", Strong: "warning", Low: "success" }[t]) : `<span class="cell-sub">No match score</span>`;
   // Plain-language issue labels (what the supervisor is being asked to check).
-  const ISSUE = { delivery: "Possible double vaccination", vaccination: "Vaccination record flagged", household: "Possible duplicate household", individual: "Possible duplicate person" };
+  const ISSUE = { delivery: "Possible double vaccination", vaccination: "Vaccination record flagged", household: "Possible duplicate household", individual: "Possible duplicate beneficiary" };
   const typeTag = t => tag(ISSUE[t], t === "delivery" ? "error" : t === "vaccination" ? "warning" : "neutral");
   const TYPE_RANK = { delivery: 3, vaccination: 2 };
   const statusTag = s => tag(s, { Open: "info", Confirmed: "success", "Not a duplicate": "neutral", Suggested: "info", Approved: "success", Rejected: "neutral" }[s] || "neutral");
@@ -196,12 +196,11 @@
   }
   function queueRows() {
     const rows = filteredFlags();
-    if (!rows.length) return `<tr class="empty-row"><td colspan="8">No flags here. Flags appear once the district supervisor has reviewed them, or none match your filters. <button class="link" data-action="clear">Clear filters</button></td></tr>`;
+    if (!rows.length) return `<tr class="empty-row"><td colspan="7">No flags here. Flags appear once the district supervisor has reviewed them, or none match your filters. <button class="link" data-action="clear">Clear filters</button></td></tr>`;
     return rows.map(f => `<tr class="${f.type === "delivery" ? "is-alert" : ""}">
         <td><span class="cell-strong">${esc(f.id)}</span><span class="cell-sub">${esc(f.raised)}</span></td>
         <td>${typeTag(f.type)}</td>
         <td>${tierTag(f.tier)}</td>
-        <td>${esc(f.title)}${dsResponse(f.id) ? `<span class="cause-tag">${esc(dsResponse(f.id).reason)}</span>` : ""}</td>
         <td>${esc(f.area)}</td>
         <td>${esc(f.team)}</td>
         <td>${esc(f.collector)}</td>
@@ -217,7 +216,7 @@
         [open.length, "Flags to review"],
         [open.filter(f => f.type === "delivery").length, "Possible double vaccinations", true],
         [open.filter(f => f.type === "household").length, "Possible duplicate households"],
-        [open.filter(f => f.type === "individual").length, "Possible duplicate people"]
+        [open.filter(f => f.type === "individual").length, "Possible duplicate beneficiaries"]
       ])}
       <div class="card">
         <div class="filters">
@@ -232,7 +231,7 @@
         <div class="table-bar"><span id="flag-count">${n} flag${n === 1 ? "" : "s"}</span></div>
         <div class="table-wrap">
           <table class="data">
-            <thead><tr><th>Flag ID</th><th>Issue</th><th>Match</th><th>Records</th><th>Area</th><th>Team</th><th>Collector</th><th><span class="sr-only">Action</span></th></tr></thead>
+            <thead><tr><th>Flag ID</th><th>Issue</th><th>Match</th><th>Area</th><th>Team</th><th>Collector</th><th><span class="sr-only">Action</span></th></tr></thead>
             <tbody id="flag-rows">${queueRows()}</tbody>
           </table>
         </div>
@@ -305,44 +304,62 @@
       </div>`;
   }
   // ---------- S2 Side by side review ----------
-  // Two record containers side by side inside the main container (DIGIT secondary containers).
-  // Each compared field is highlighted in both records: same (green), similar (amber) or different (red).
   // rows: [label, valueA, valueB, kind] where kind is false (not compared), "similar", or omitted (same/different by value).
-  const MATCH_LABEL = { same: "Same", similar: "Similar", diff: "Different" };
+  // Every row is compared: same value = Match; "similar" rows (names, ages, coordinates) and
+  // "day" rows (times on the same day) can be Similar; anything else that differs is No match.
   function matchKind(va, vb, kind) {
-    if (kind === false) return "";
-    if (String(va) === "–" && String(vb) === "–") return "";
     if (String(va) === String(vb)) return "same";
+    if (kind === "day") return String(va).split(",")[0] === String(vb).split(",")[0] ? "similar" : "diff";
     return kind === "similar" ? "similar" : "diff";
   }
-  function recPanel(uid, title, idText, rows, side) {
-    return `<section class="rec" aria-labelledby="rec-${uid}">
-        <header class="rec-head"><h3 id="rec-${uid}">${esc(title)}</h3>${idText ? `<span class="rec-id">${esc(idText)}</span>` : ""}</header>
-        <dl class="rec-rows">${rows.map(([l, va, vb, kind]) => {
-          const v = side === "A" ? va : vb, k = matchKind(String(va).split(" · ")[0], String(vb).split(" · ")[0], kind);
-          const val = esc(v).replace(/ · (.+)$/, '<span class="rec-sub">$1</span>');
-          return `<div class="${k ? `m-${k}` : ""}"><dt>${esc(l)}</dt><dd>${val}${k ? `<span class="sr-only"> (${MATCH_LABEL[k].toLowerCase()})</span>` : ""}</dd></div>`;
-        }).join("")}</dl>
+  // ---------- Left-right comparison ----------
+  // One table for every record (household, each person, vaccinations): Detail | Record 1 | Record 2 | Result.
+  // Each compared detail gets a tag (Match / Similar / No match) and the summary counts them.
+  const RESULT = { same: "Match", similar: "Similar", diff: "No match" };
+  const RES_ICON = {
+    same: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    similar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5c2.3-2 4.7-2 7 0s4.7 2 7 0M5 15.5c2.3-2 4.7-2 7 0s4.7 2 7 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    diff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+  };
+  const parsePerson = s => { if (!s || s === "–") return null; const [name, g, age] = s.split(", "); return { name, gender: { F: "Female", M: "Male" }[g] || g, age }; };
+  function pairGroups(pairs) {
+    return (pairs || []).map((p, i) => {
+      const a = parsePerson(p.a), b = parsePerson(p.b);
+      return { title: `Member ${i + 1}`, rows: b
+        ? [["Name", a.name, b.name, "similar"], ["Gender", a.gender, b.gender], ["Age", a.age, b.age, "similar"]]
+        : [["Name", a.name, "Not in record 2"], ["Gender", a.gender, "–"], ["Age", a.age, "–"]] };
+    });
+  }
+  // Summary bar for all records on top, then one table per section (household, each person, record details).
+  function compareGrid(groups, aHead, bHead) {
+    const val = v => esc(v).replace(/ · (.+)$/, '<span class="rec-sub">$1</span>');
+    const kindOf = ([, va, vb, k]) => matchKind(String(va).split(" · ")[0], String(vb).split(" · ")[0], k);
+    const kinds = groups.flatMap(g => g.rows.map(kindOf)).filter(Boolean);
+    const count = k => kinds.filter(x => x === k).length;
+    const pct = k => kinds.length ? (count(k) / kinds.length) * 100 : 0;
+    const summary = `<div class="cmp-sum">
+        <p class="cmp-sum-main"><b>${count("same")} of ${kinds.length}</b> details match</p>
+        <div class="cmp-bar" aria-hidden="true">${["same", "similar", "diff"].map(k => `<span class="m-${k}" style="width:${pct(k)}%"></span>`).join("")}</div>
+        <ul class="cmp-counts">${["same", "similar", "diff"].map(k => `<li class="m-${k}">${count(k)} ${RESULT[k]}</li>`).join("")}</ul>
+      </div>`;
+    const table = (g, i) => {
+      const gk = g.rows.map(kindOf).filter(Boolean), same = gk.filter(x => x === "same").length;
+      return `<section class="cmp-group" aria-labelledby="cg-${i}">
+        <header class="cmp-group-head"><h3 id="cg-${i}">${esc(g.title)}</h3>${gk.length ? `<span class="cmp-group-count">${same} of ${gk.length} match</span>` : ""}</header>
+        <div class="table-wrap"><table class="cmpx">
+          <caption class="sr-only">${esc(g.title)}: record 1 compared with record 2</caption>
+          <thead><tr><th scope="col">Detail</th><th scope="col">${aHead}</th><th scope="col">${bHead}</th><th scope="col">Result</th></tr></thead>
+          <tbody>${g.rows.map(r => {
+            const [l, va, vb] = r, k = kindOf(r);
+            return `<tr class="${k ? `m-${k}` : ""}"><th scope="row">${esc(l)}</th><td>${val(va)}</td><td>${val(vb)}</td><td class="res-cell"><span class="mtag mtag-${k}">${RES_ICON[k]}${RESULT[k]}</span></td></tr>`;
+          }).join("")}</tbody>
+        </table></div>
       </section>`;
+    };
+    return `${summary}${groups.map(table).join("")}`;
   }
-  const LEGEND = `<ul class="m-legend" aria-label="Highlight key"><li class="m-same">Same</li><li class="m-similar">Similar</li><li class="m-diff">Different</li></ul>`;
-  function recordPanels(rows, a, b) {
-    return `${LEGEND}<div class="rec-pair">${recPanel("A", "Record 1", a.id, rows, "A")}${recPanel("B", "Record 2", b.id, rows, "B")}</div>`;
-  }
-  // People in both households: each pair uses the same Household A / Household B containers and highlights.
-  function personPairs(pairs) {
-    const parse = s => { if (!s || s === "–") return null; const [name, g, age] = s.split(", "); return { name, gender: { F: "Female", M: "Male" }[g] || g, age }; };
-    return pairs.map((p, i) => {
-      const a = parse(p.a), b = parse(p.b);
-      const rows = b ? [["Name", a.name, b.name, "similar"], ["Gender", a.gender, b.gender], ["Age", a.age, b.age, "similar"]]
-                     : [["Name", a.name, "", false], ["Gender", a.gender, "", false], ["Age", a.age, "", false]];
-      return `<div class="person-pair">
-          <div class="person-pair-head"><h4>Person ${i + 1}</h4>${p.match ? tierTag(p.match) : `<span class="pair-none">No match in record 2</span>`}</div>
-          <div class="rec-pair">${recPanel(`p${i}A`, "Record 1", "", rows, "A")}${b ? recPanel(`p${i}B`, "Record 2", "", rows, "B")
-            : `<section class="rec rec-empty" aria-labelledby="rec-p${i}B"><header class="rec-head"><h3 id="rec-p${i}B">Record 2</h3></header><p>No matching person in record 2.</p></section>`}</div>
-        </div>`;
-    }).join("");
-  }
+  const recHead = (t, id) => `${t}${id ? `<span class="rec-id">${esc(id)}</span>` : ""}`;
+
   function cmpTable(rows, aTitle, bTitle) {
     return `<table class="cmp">
       <caption class="sr-only">Record 1 compared with record 2</caption>
@@ -383,21 +400,21 @@
   }
   function viewReview(f) {
     const isHH = f.type === "household";
-    const rows = isHH
-      ? [["Household head", f.a.head, f.b.head, "similar"], ["Number of members", f.a.members, f.b.members], ["Household coordinates", f.a.coords, `${f.b.coords} · ${f.distance} m from record 1`, false],
-         ["Created by", f.a.by, f.b.by, false], ["Created", f.a.at, f.b.at, false]]
-      : [["Full name", f.a.name, f.b.name, "similar"], ["Gender", f.a.gender, f.b.gender], ["Age", f.a.age, f.b.age, "similar"], ["Date of birth", f.a.dob, f.b.dob, "similar"],
-         ["ID number", f.a.idNo, f.b.idNo], ["Household", f.household, f.household], ["Created by", f.a.by, f.b.by, false], ["Created", f.a.at, f.b.at, false]];
+    const created = { title: "Record details", rows: [["Created by", f.a.by, f.b.by], ["Created", f.a.at, f.b.at, "day"]] };
+    const groups = isHH
+      ? [{ title: "Household", rows: [["Household head", f.a.head, f.b.head, "similar"], ["Number of members", f.a.members, f.b.members], ["Household coordinates", f.a.coords, `${f.b.coords} · ${f.distance} m from record 1`, "similar"]] },
+         ...pairGroups(f.pairs), created]
+      : [{ title: "Beneficiary", rows: [["Full name", f.a.name, f.b.name, "similar"], ["Gender", f.a.gender, f.b.gender], ["Age", f.a.age, f.b.age, "similar"], ["Date of birth", f.a.dob, f.b.dob, "similar"],
+         ["ID number", f.a.idNo, f.b.idNo], ["Household", f.household, f.household]] }, created];
     return `${crumbs([["Home", "index.html"], ["Flag Queue", "#/flags"], [f.id]])}
       ${head("Review Duplicates", "")}
       <div class="review-grid">
         <div class="review-main">
           ${flagSummary(f)}
           <div class="card card-pad">
-            <h2 class="card-title">${isHH ? "Households" : "People"}</h2>
-            ${recordPanels(rows, f.a, f.b)}
+            <h2 class="card-title">Compare records</h2>
+            ${compareGrid(groups, recHead("Record 1", f.a.id), recHead("Record 2", f.b.id))}
           </div>
-          ${isHH ? `<div class="card card-pad"><h2 class="card-title">People in both households</h2>${personPairs(f.pairs)}</div>` : ""}
         </div>
         <div class="review-side">
           ${decisionCard(f, "review")}
@@ -434,16 +451,17 @@
   // ---------- S3 Delivery alert review ----------
   function viewAlert(f) {
     const [d1, d2] = f.deliveries;
-    const rows = [["Child", d1.person || f.title, d2.person || f.title, "similar"], ["Gender", f.gender, f.gender], ["Age", f.age, f.age], ["Household", f.household, f.household], ["Round", f.round, f.round],
-      ["Vaccinated", d1.time, d2.time, false], ["Household coordinates", d1.coords, d2.coords, false], ["Worker", d1.worker, d2.worker, false]];
+    const groups = [
+      { title: "Child", rows: [["Child", d1.person || f.title, d2.person || f.title, "similar"], ["Gender", f.gender, f.gender], ["Age", f.age, f.age], ["Household", f.household, f.household], ["Round", f.round, f.round]] },
+      { title: "Vaccination", rows: [["Vaccinated", d1.time, d2.time, "day"], ["Household coordinates", d1.coords, d2.coords, "similar"], ["Worker", d1.worker, d2.worker]] }];
     return `${crumbs([["Home", "index.html"], ["Flag Queue", "#/flags"], [f.id]])}
       ${head("Review Duplicates", "")}
       <div class="review-grid">
         <div class="review-main">
           ${flagSummary(f)}
           <div class="card card-pad">
-            <h2 class="card-title">Vaccinations</h2>
-            ${recordPanels(rows, { id: "" }, { id: "" })}
+            <h2 class="card-title">Compare records</h2>
+            ${compareGrid(groups, "Record 1", "Record 2")}
           </div>
         </div>
         <div class="review-side">${decisionCard(f, "delivery")}</div>
@@ -553,7 +571,7 @@
   function viewDashboard() {
     const per = v => v.toFixed(1);
     const open = store.flags.filter(f => f.status === "Open");
-    const issues = [["Possible duplicate person", open.filter(f => f.type === "individual").length], ["Possible duplicate household", open.filter(f => f.type === "household").length], ["Possible double vaccination", open.filter(f => f.type === "delivery").length], ["Vaccination record flagged", open.filter(f => f.type === "vaccination").length]].filter(d => d[1] > 0);
+    const issues = [["Possible duplicate beneficiary", open.filter(f => f.type === "individual").length], ["Possible duplicate household", open.filter(f => f.type === "household").length], ["Possible double vaccination", open.filter(f => f.type === "delivery").length], ["Vaccination record flagged", open.filter(f => f.type === "vaccination").length]].filter(d => d[1] > 0);
     const kpi = (n, l, note, alert) => `<div class="kpi ${alert ? "is-alert" : ""}"><span class="kpi-num">${n}</span><span class="kpi-label">${l}</span><span class="kpi-note">${note}</span></div>`;
     return `${crumbs([["Home", "index.html"], ["Duplication Dashboard"]])}
       ${head("Duplication Dashboard", "See how many duplicates are found, where they come from and why. Use this to plan support and training for this round.", `<a class="btn btn-primary" href="#/flags">Go to Flag Queue</a>`)}
