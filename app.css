@@ -911,6 +911,5 @@ body { display: flex; align-items: center; justify-content: center; min-height: 
 
 .hc3 .hc-table thead th { font-weight: 700; color: var(--text); }
 
-/* Sync Details: status tag + time on one row; waiting / not sent table first */
-.sd-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.sd-status .sd-time { margin-top: 0; }
+/* Pending / failed: no View Sync Details row, so the card needs its own bottom padding */
+.sync-card:not(:has(.sync-link)) { padding-bottom: 16px; }
