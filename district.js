@@ -17,29 +17,13 @@
   const DS_KEY = "duplication-ds-responses-v4";
   // Flags the district supervisor has already reviewed. Only these reach the supervisor.
   const SEED_DS = () => ({
-    "FLG-1040": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "Two teams covered Muhammad Bah’s area on the same day.", at: "Today, 11:05" },
-    "FLG-1038": { decision: "Not a duplicate", reason: "Twins or siblings", comment: "The caregiver showed both birth cards.", at: "Today, 10:40" },
-    "FLG-1036": { decision: "Confirmed", reason: "Same beneficiary, name spelled differently", comment: "", at: "Today, 10:12" },
-    "FLG-1035": { decision: "Not a duplicate", reason: "Different families living close by", comment: "The heads are cousins.", at: "Yesterday, 17:30" },
-    "FLG-1024": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "", at: "Yesterday, 16:05" }
+    "FLG-1040": { decision: "Confirmed", comment: "Two teams covered Muhammad Bah’s area on the same day.", at: "Today, 11:05" },
+    "FLG-1038": { decision: "Not a duplicate", comment: "The caregiver showed both birth cards.", at: "Today, 10:40" },
+    "FLG-1036": { decision: "Confirmed", comment: "", at: "Today, 10:12" },
+    "FLG-1035": { decision: "Not a duplicate", comment: "The heads are cousins.", at: "Yesterday, 17:30" },
+    "FLG-1024": { decision: "Confirmed", comment: "", at: "Yesterday, 16:05" }
   });
 
-  // Reasons for the decision depend on the kind of flag and on the decision.
-  const DECISION_REASONS = {
-    household: {
-      Confirmed: ["Same family registered twice", "Head’s name spelled differently", "Two teams visited the same household", "Registered while the phone was not synced", "Other"],
-      "Not a duplicate": ["Different families living close by", "Heads have similar names", "Household moved or split", "Other"]
-    },
-    individual: {
-      Confirmed: ["Same beneficiary, name spelled differently", "Same beneficiary, details entered differently", "Registered while the phone was not synced", "Other"],
-      "Not a duplicate": ["Twins or siblings", "Different beneficiaries with similar names", "Caregiver confirmed they are different", "Other"]
-    },
-    delivery: {
-      Confirmed: ["Same child vaccinated twice", "Vaccinated while the phone was not synced", "Two teams visited the same household", "Other"],
-      "Not a duplicate": ["Different children", "Wrong child marked as vaccinated", "Other"]
-    }
-  };
-  const reasonsFor = (f, d) => (DECISION_REASONS[f.type] || DECISION_REASONS.individual)[d] || [];
   const ROOT_CAUSES = ["Sync failed", "Spelling", "Info mismatch", "Area overlap", "Other"];
   const TIER_RANK = { Definite: 3, Strong: 2, Low: 1 };
   const ISSUE = { delivery: "Possible double vaccination", household: "Possible duplicate household", individual: "Possible duplicate beneficiary" };
@@ -109,13 +93,13 @@
     },
     {
       id: "FLG-1031", type: "individual", tier: "Definite", status: "Confirmed", area: "Solimbo", team: "Team 1", collector: "A. Sesay", raised: "20 Nov 2026", source: "Worker added as new despite a match",
-      title: "Mariama Camara and Mariatu Camara", household: "Fatoumata Camara", signals: ["Same ID number", "Similar name", "Same age"], rootCause: "Same beneficiary, name spelled differently",
+      title: "Mariama Camara and Mariatu Camara", household: "Fatoumata Camara", signals: ["Same ID number", "Similar name", "Same age"],
       a: { id: "IND-50211", name: "Mariama Camara", gender: "Female", age: "4 years 0 months", dob: "12/11/2022", mobile: "–", idNo: "BC-77120", by: "A. Sesay (Team 1)", at: "12 Nov 2026", sync: "Succeeded" },
       b: { id: "IND-51980", name: "Mariatu Camara", gender: "Female", age: "4 years 0 months", dob: "12/11/2022", mobile: "–", idNo: "BC-77120", by: "M. Kargbo (Team 1)", at: "19 Nov 2026", sync: "Succeeded" }
     },
     {
       id: "FLG-1027", type: "individual", tier: "Strong", status: "Not a duplicate", area: "Solimbo", team: "Team 1", collector: "A. Sesay", raised: "18 Nov 2026", source: "Worker added as new despite a match",
-      title: "Ibrahima Diallo and Ibrahim Diallo", household: "Mohammed Diallo", signals: ["Similar name", "Age within 1 month", "Same gender"], rootCause: "Twins or siblings",
+      title: "Ibrahima Diallo and Ibrahim Diallo", household: "Mohammed Diallo", signals: ["Similar name", "Age within 1 month", "Same gender"],
       a: { id: "IND-49870", name: "Ibrahima Diallo", gender: "Male", age: "0 years 8 months", dob: "24/03/2026", mobile: "–", idNo: "–", by: "A. Sesay (Team 1)", at: "02 Nov 2026", sync: "Succeeded" },
       b: { id: "IND-51203", name: "Ibrahim Diallo", gender: "Male", age: "0 years 9 months", dob: "24/02/2026", mobile: "–", idNo: "–", by: "A. Sesay (Team 1)", at: "18 Nov 2026", sync: "Succeeded" }
     },
@@ -131,7 +115,7 @@
 
   const fresh = () => {
     const flags = SEED_FLAGS(), ds = SEED_DS();
-    flags.forEach(f => { if (ds[f.id]) Object.assign(f, { status: ds[f.id].decision, rootCause: ds[f.id].reason, comment: ds[f.id].comment }); });
+    flags.forEach(f => { if (ds[f.id]) Object.assign(f, { status: ds[f.id].decision, comment: ds[f.id].comment }); });
     try { localStorage.setItem(DS_KEY, JSON.stringify(ds)); } catch (e) { /* private mode */ }
     return { flags };
   };
@@ -188,7 +172,6 @@
   // Why the flag was raised, in plain words (no worker names).
   function whyFlagged(f) {
     if (f.type === "delivery") return f.deliveries.some(d => d.failed) ? "Vaccinated twice this round, once after a failed sync" : "Two matched records were each vaccinated this round";
-    if (f.reason) return `Added as new despite a match: ${f.reason.charAt(0).toLowerCase()}${f.reason.slice(1)}`;
     if (f.syncFailed) return "Created after a failed sync";
     return f.source ? f.source.replace(/^Server match across teams$/, "Found by the server across teams") : "Found by the server after sync";
   }
@@ -277,7 +260,7 @@
       </dl>
     </div>`;
   const section = (title, inner) => `<section class="card dq-block"><h2 class="dq-section">${title}</h2>${inner}</section>`;
-  const doneCard = f => f.status !== "Open" ? `<div class="card dq-done">${statusPill(f.status)}<p>Reason for decision: ${esc(f.rootCause || "–")}</p>${f.comment ? `<p>${esc(f.comment)}</p>` : ""}</div>` : "";
+  const doneCard = f => f.status !== "Open" ? `<div class="card dq-done">${statusPill(f.status)}${f.comment ? `<p>${esc(f.comment)}</p>` : ""}</div>` : "";
 
   function reviewDelivery(f) {
     const done = f.status !== "Open", [d1, d2] = f.deliveries;
@@ -321,11 +304,6 @@
       title: "Decision",
       body: `<p class="dq-ctx ${conf ? "ctx-ok" : ""}">${conf ? (del ? "Confirm double vaccination" : "Confirm duplicate") : "Not a duplicate"}<span class="dq-ctx-sub">${esc(f.id)} · ${esc(f.title)}</span></p>
         <div class="card">
-          <fieldset class="radios" id="cause-group" aria-describedby="cause-err">
-            <legend class="field-label">Reason for decision<span class="req">*</span></legend>
-            ${reasonsFor(f, state.decision).map(c => `<label class="radio"><input type="radio" name="cause" value="${esc(c)}" ${state.cause === c ? "checked" : ""}/>${esc(c)}</label>`).join("")}
-          </fieldset>
-          <p class="field-error" id="cause-err" hidden>Select a reason for the decision</p>
           <div class="field dq-comment">
             <label class="field-label" for="dq-comment">Comment</label>
             <textarea class="input" id="dq-comment" rows="3">${esc(state.comment)}</textarea>
@@ -388,13 +366,11 @@
       if (b.dataset.fresh) { state.history = ["home", "queue"]; state.tab = "Pending"; state.route = "review"; return render(); }
       go("review");
     },
-    decide(b) { state.decision = b.dataset.d; state.cause = ""; state.comment = ""; go("decide"); },
+    decide(b) { state.decision = b.dataset.d; state.comment = ""; go("decide"); },
     submit() {
-      const err = document.getElementById("cause-err");
-      if (!state.cause) { err.hidden = false; document.querySelector('input[name="cause"]').focus(); return; }
       const f = flag();
-      f.status = state.decision; f.rootCause = state.cause; f.comment = state.comment.trim(); save();
-      try { const ds = JSON.parse(localStorage.getItem(DS_KEY)) || {}; ds[f.id] = { decision: f.status, reason: f.rootCause, comment: f.comment, at: "Today, " + new Date().toTimeString().slice(0, 5) }; localStorage.setItem(DS_KEY, JSON.stringify(ds)); } catch (e) { /* private mode */ }
+      f.status = state.decision; f.comment = state.comment.trim(); save();
+      try { const ds = JSON.parse(localStorage.getItem(DS_KEY)) || {}; ds[f.id] = { decision: f.status, comment: f.comment, at: "Today, " + new Date().toTimeString().slice(0, 5) }; localStorage.setItem(DS_KEY, JSON.stringify(ds)); } catch (e) { /* private mode */ }
       state.history = ["home", "queue"];
       go("success", { replace: true });
     }
@@ -408,7 +384,6 @@
     if (e.target.id === "dq-comment") state.comment = e.target.value;
   });
   $phone.addEventListener("change", e => {
-    if (e.target.name === "cause") { state.cause = e.target.value; document.getElementById("cause-err").hidden = true; }
   });
   document.getElementById("demo-reset")?.addEventListener("click", () => {
     store = fresh(); save(); Object.assign(state, { route: "home", history: [], tab: "Pending", q: "" }); render();

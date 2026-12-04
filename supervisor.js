@@ -14,11 +14,11 @@
   const DS_KEY = "duplication-ds-responses-v4";
   // Flags the district supervisor has already reviewed. Only these reach the supervisor.
   const SEED_DS = () => ({
-    "FLG-1040": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "Two teams covered Muhammad Bah’s area on the same day.", at: "Today, 11:05" },
-    "FLG-1038": { decision: "Not a duplicate", reason: "Twins or siblings", comment: "The caregiver showed both birth cards.", at: "Today, 10:40" },
-    "FLG-1036": { decision: "Confirmed", reason: "Same beneficiary, name spelled differently", comment: "", at: "Today, 10:12" },
-    "FLG-1035": { decision: "Not a duplicate", reason: "Different families living close by", comment: "The heads are cousins.", at: "Yesterday, 17:30" },
-    "FLG-1024": { decision: "Confirmed", reason: "Two teams visited the same household", comment: "", at: "Yesterday, 16:05" }
+    "FLG-1040": { decision: "Confirmed", comment: "Two teams covered Muhammad Bah’s area on the same day.", at: "Today, 11:05" },
+    "FLG-1038": { decision: "Not a duplicate", comment: "The caregiver showed both birth cards.", at: "Today, 10:40" },
+    "FLG-1036": { decision: "Confirmed", comment: "", at: "Today, 10:12" },
+    "FLG-1035": { decision: "Not a duplicate", comment: "The heads are cousins.", at: "Yesterday, 17:30" },
+    "FLG-1024": { decision: "Confirmed", comment: "", at: "Yesterday, 16:05" }
   });
   const dsResponse = id => { let ds = null; try { ds = JSON.parse(localStorage.getItem(DS_KEY)); } catch (e) { /* private mode */ } return (ds || SEED_DS())[id]; };
   const DS_LABEL = (f, d) => d === "Confirmed" ? (f.type === "delivery" ? "Confirmed double vaccination" : "Confirmed duplicate") : "Not a duplicate";
@@ -220,7 +220,7 @@
       ])}
       <div class="card">
         <div class="filters">
-          <div class="filter"><label for="f-q">Flag</label><input class="input" id="f-q" type="search" placeholder="Search flags" value="${esc(ui.q)}" /></div>
+          <div class="filter"><label for="f-q">Flag ID</label><input class="input" id="f-q" type="search" placeholder="Search by flag ID" value="${esc(ui.q)}" /></div>
           ${select("f-area", "Area", ui.area, uniq(all.map(f => f.area)), "All areas")}
           ${select("f-team", "Team", ui.team, uniq(all.map(f => f.team)), "All teams")}
           ${select("f-collector", "Collector", ui.collector, uniq(all.map(f => f.collector)), "All collectors")}
@@ -285,7 +285,6 @@
         <h2 class="card-title">District supervisor’s response</h2>
         <dl class="flag-kv">
           <div><dt>Decision</dt><dd>${esc(DS_LABEL(f, r.decision))}</dd></div>
-          <div><dt>Reason for decision</dt><dd>${esc(r.reason)}</dd></div>
           <div><dt>Responded</dt><dd>${esc(r.at)}</dd></div>
         </dl>
         ${r.comment ? `<p class="ds-comment">“${esc(r.comment)}”</p>` : ""}
@@ -296,7 +295,6 @@
         <dl class="flag-kv">
           <div><dt>Flag ID</dt><dd>${esc(f.id)}</dd></div>
           <div><dt>Reason</dt><dd>${esc(ISSUE[f.type])}</dd></div>
-          ${dsResponse(f.id) ? `<div><dt>Possible cause</dt><dd><span class="cause-tag">${esc(dsResponse(f.id).reason)}</span></dd></div>` : ""}
           <div><dt>Match</dt><dd>${tierTag(f.tier)}</dd></div>
           <div><dt>Area</dt><dd>${esc(f.area)}</dd></div>
           <div><dt>Team</dt><dd>${esc(f.team)}</dd></div>
