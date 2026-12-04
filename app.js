@@ -10,7 +10,6 @@
  *  W6  Add individual                individual
  *  W7  Possible match, single        compare
  *  W8  Possible matches, list        matches
- *  W9  Add as new person: reason     reason
  *  W10 Delivery check                check → checklist → success
  *  W11 System states                 banner on every inner screen + home sync card
  *
@@ -35,15 +34,13 @@
     individual: { name: "Individual Details", desc: "Add the details of the person you are registering." },
     matches:    { name: "Existing Matches", desc: "Select the record that matches the person you are registering." },
     hhMatches:  { name: "Existing Matches", desc: "Select the household that matches the one you are registering." },
-    reason:     { name: "Add as New Person", desc: "Tell us why this is a different person." },
     flagReason: { name: "Flag Vaccination Record", desc: "Tell your supervisor why this record is wrong." },
-    reasonHH:   { name: "Create New Household", desc: "Tell us why this is a different household." },
     checklist:  { name: "Vaccination Checklist", desc: "Confirm the vaccination by completing the checklist." },
     success:    { name: "Vaccination Successful", desc: "Vaccination has been recorded successfully." }
   };
   // The individual form doubles as the head of household form while a household is being created.
   const screenKey = () => (state.route === "individual" && state.draftHH ? "hoh"
-    : state.route === "reason" && state.reasonFor === "household" ? "reasonHH" : state.route);
+    : state.route);
   const screen = () => SCREENS[screenKey()];
 
   const HONORIFICS = new Set(["mr", "mrs", "ms", "miss", "dr", "alhaji", "alhaja", "hajia", "haja", "pa", "ma"]);
@@ -96,8 +93,6 @@
   ] });
 
   const ID_TYPES = ["National ID", "Birth certificate", "Not available"];
-  const NEW_PERSON_REASONS = ["Twin or sibling", "Different person with a similar name", "Checked with the caregiver", "Other"];
-  const NEW_HOUSEHOLD_REASONS = ["Different family with a similar name", "Checked with the household", "Household moved or split", "Other"];
   const FLAG_SERVED_REASONS = ["Wrong child marked as vaccinated", "Child was not vaccinated", "Other"];
   const HEAD_MIN_MONTHS = 18 * 12;   // household head must be 18 or older
   const CHECKLIST = [
@@ -152,11 +147,10 @@
     matches: [],              // [{ member, tier, same[], diff[] }]
     compareIdx: 0,
     compareOpen: false,
-    reasonFor: "person",      // W9a person | W9b household
+    reasonFor: "person",      // the "may already exist" confirm: person | household
     hhMatch: null,            // nearest similar household when creating a household
     hhList: [],               // nearby households shown on the Existing matches list
     manyOpen: false,          // "N Matches Found" alert       // W7 alert open over Individual Details or the matches list
-    reason: { why: "", supervisor: false },
     memberId: null,
     highlightId: null,        // person searched for, highlighted on Household Overview
     errors: {}
@@ -668,7 +662,7 @@
           </div>
           ${state.compareOpen ? compareDialogHtml() : ""}
           ${state.manyOpen ? manyDialogHtml() : ""}
-          ${state.matches.length || state.hhMatch ? quickReasonHtml() : ""}
+          ${state.matches.length || state.hhMatch ? confirmDialogHtml() : ""}
           ${nearbyDialogHtml()}`,
         footer: `<button class="btn btn-primary" data-action="person-continue">Continue</button>`
       };
@@ -696,7 +690,7 @@
           <p class="xm-desc">Select the record that matches the person you are registering.</p>
           <ul class="xm-list">${state.matches.map(item).join("")}</ul>
           ${state.compareOpen ? compareDialogHtml() : ""}
-          ${quickReasonHtml()}`,
+          ${confirmDialogHtml()}`,
         footer: `<button class="btn btn-secondary" data-action="continue-current">Continue Current Registration</button>`
       };
     },
@@ -727,7 +721,7 @@
         body: `<h1 class="xm-title" id="page-title" tabindex="-1">Existing matches (${list.length})</h1>
           <p class="xm-desc">Select the household that matches the one you are registering.</p>
           <ul class="xm-list">${list.map(item).join("")}</ul>
-          ${quickReasonHtml()}`,
+          ${confirmDialogHtml()}`,
         footer: `<button class="btn btn-secondary" data-action="nearby-new">Create New Household</button>`
       };
     },
@@ -750,28 +744,6 @@
       };
     },
 
-    // W9
-    reason() {
-      const r = state.reason, err = state.errors["r-why"], hhMode = state.reasonFor === "household";
-      const names = state.matches.map(m => m.member.name);
-      const lookalike = hhMode
-        ? `${esc(state.person.name.trim())} looks like ${esc(state.hhMatch.matched)}, in a household ${state.hhMatch.m} m away.`
-        : `${esc(state.person.name.trim())} looks like ${esc(names.join(" and "))}, already in this household.`;
-      return {
-        tag: ASSIGNED_AREA,
-        body: `${title(screen().name)}
-          <p class="page-desc page-desc-2">${lookalike}</p>
-          <div class="card">
-            <fieldset class="field radios ${err ? "has-error" : ""}" id="r-why-group" aria-describedby="r-why-err">
-              <legend>${hhMode ? "Why is this a different household?" : "Why is this a different person?"}${reqMark(true)}</legend>
-              ${(hhMode ? NEW_HOUSEHOLD_REASONS : NEW_PERSON_REASONS).map(o => `<label class="radio"><input type="radio" name="r-why" value="${esc(o)}" ${o === r.why ? "checked" : ""}/>${esc(o)}</label>`).join("")}
-              ${errorText("r-why", err)}
-            </fieldset>
-          </div>
-          ${confirmDialogHtml()}`,
-        footer: `<button class="btn btn-primary" data-action="reason-submit">${hhMode ? `${ICON.plus}Create New Household` : `${ICON.personAdd}Add as New Person`}</button>`
-      };
-    },
 
     checklist() {
       return {
@@ -933,21 +905,11 @@
     </div>`;
   }
 
-  function quickReasonHtml() {
-    const hhMode = state.reasonFor === "household";
-    return `<div class="dialog-backdrop" id="quick-dialog" hidden>
-      <div class="dialog alert" role="dialog" aria-modal="true" aria-labelledby="quick-title" aria-describedby="quick-desc">
-        <button class="dialog-close" data-action="close-quick" aria-label="Close">${ICON.close}</button>
-        <h2 class="dialog-title" id="quick-title">${hhMode ? "Create New Household" : "Add as New Person"}</h2>
-        <p class="dialog-desc" id="quick-desc">${hhMode ? "Why is this a different household?" : "Why is this a different person?"}</p>
-        <div class="dialog-actions">${(hhMode ? NEW_HOUSEHOLD_REASONS : NEW_PERSON_REASONS).map(r => `<button class="btn btn-secondary" data-action="quick-reason" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
-      </div>
-    </div>`;
-  }
 
   function confirmDialogHtml() {
     if (state.reasonFor === "household") {
       const x = state.hhMatch;
+      if (!x) return "";
       return `<div class="dialog-backdrop" id="confirm-dialog" hidden>
       <div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
         <button class="dialog-close" data-action="close-confirm" aria-label="Close">${ICON.close}</button>
@@ -962,6 +924,7 @@
     </div>`;
     }
     const m = state.matches[0];
+    if (!m) return "";
     return `<div class="dialog-backdrop" id="confirm-dialog" hidden>
       <div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
         <button class="dialog-close" data-action="close-confirm" aria-label="Close">${ICON.close}</button>
@@ -1260,15 +1223,16 @@
       toast("Opened the existing household. No new household created.");
     },
     // No, Create New Household: save the head and create the household.
-    // Create New Household: weak match -> one-tap reason; strong -> W9b reason screen with a second confirm.
+    // Create New Household: weak match -> created straight away; strong -> "Household May Already Exist" confirm.
     "view-hh-matches"() { state.hhList = nearby; nearby = []; go("hhMatches"); },
     "nearby-new"() {
       const top = nearby[0] || state.hhList[0];
       state.hhMatch = { head: top.h.head, matched: top.matched, m: top.h.m, tier: top.s >= 0.9 ? "Strong" : "Low" };
-      state.reasonFor = "household"; state.reason = { why: "", supervisor: false };
+      state.reasonFor = "household";
       nearby = [];
+      if (state.hhMatch.tier === "Low") return savePerson({ override: { tier: "Low", household: state.hhMatch.head } });
       render({ focusTitle: false });
-      if (state.hhMatch.tier === "Low") openDialog("quick-dialog"); else go("reason");
+      openDialog("confirm-dialog");
     },
 
     // W5
@@ -1303,7 +1267,6 @@
       }
       state.reasonFor = "person";
       state.matches = hh().members.map(m => compare(m, p)).filter(Boolean).sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || b.n - a.n);
-      state.reason = { why: "", supervisor: false };
       if (!state.matches.length) return savePerson();
       if (state.matches.length === 1) { state.compareIdx = 0; state.compareOpen = true; return render({ focusTitle: false }); }
       // Several matches: "N Matches Found" alert first, then the list.
@@ -1316,12 +1279,13 @@
     // W7 / W8
     "open-compare"(btn) { state.compareIdx = Number(btn.dataset.i); state.compareOpen = true; render({ focusTitle: false }); },
     "close-compare"() { state.compareOpen = false; render({ focusTitle: false }); },
-    // Continue Current Registration: weak match -> one-tap reason; strong -> reason screen with second confirm.
+    // Continue Current Registration: weak match -> added straight away; strong -> "Person May Already Exist" confirm.
     "continue-current"() {
       const tier = state.manyOpen || (state.route === "matches" && !state.compareOpen) ? topTier() : state.matches[state.compareIdx].tier;
       state.compareOpen = false; state.manyOpen = false;
+      if (tier === "Low") return savePerson({ override: { tier: "Low", matched: state.matches.map(m => m.member.id) } });
       render({ focusTitle: false });
-      if (tier === "Low") openDialog("quick-dialog"); else go("reason");
+      openDialog("confirm-dialog");
     },
     "same-person"(btn) {
       if (btn && btn.dataset.i) state.compareIdx = Number(btn.dataset.i);
@@ -1330,21 +1294,10 @@
       backTo("overview");
       toast(`${e.name} is already registered. No new record added.`);
     },
-    "close-quick"() { closeDialog("quick-dialog"); },
-    "quick-reason"(btn) { savePerson({ override: { reason: btn.dataset.r, tier: "Low", ...(state.reasonFor === "household" ? { household: state.hhMatch.head } : {}) } }); },
-
-    // W9
-    "reason-submit"() {
-      if (!showErrors({ "r-why": state.reason.why ? "" : "Select a reason" })) return;
-      openDialog("confirm-dialog");     // second confirm on Strong or Definite
-    },
     "close-confirm"() { closeDialog("confirm-dialog"); },
     "confirm-new"() {
-      if (state.reasonFor === "household") return savePerson({ override: { reason: state.reason.why, tier: state.hhMatch.tier, household: state.hhMatch.head } });
-      savePerson({ override: { reason: state.reason.why, tier: topTier(), matched: state.matches.map(m => m.member.id) } });
-    },
-    "needs-check"() {
-      savePerson({ flag: true, override: { reason: state.reason.why || "Needs supervisor check", tier: topTier(), matched: state.matches.map(m => m.member.id) } });
+      if (state.reasonFor === "household") return savePerson({ override: { tier: state.hhMatch.tier, household: state.hhMatch.head } });
+      savePerson({ override: { tier: topTier(), matched: state.matches.map(m => m.member.id) } });
     },
 
     // W10
@@ -1382,7 +1335,6 @@
     const btn = e.target.closest("[data-action]");
     if (btn && !btn.disabled) ACTIONS[btn.dataset.action]?.(btn);
     else if (e.target.id === "help-sheet") closeHelp();
-    else if (e.target.id === "quick-dialog") closeDialog("quick-dialog");
     else if (e.target.id === "confirm-dialog") closeDialog("confirm-dialog");
     else if (e.target.id === "sync-dialog") closeDialog("sync-dialog");
   });
@@ -1397,7 +1349,6 @@
     "p-years": v => (state.person.years = v),
     "p-months": v => (state.person.months = v),
     "p-gender": v => (state.person.gender = v),
-    "r-why": v => (state.reason.why = v),
     "fr-why": v => (state.flagWhy = v)
   };
   function clearError(id) { if (state.errors[id]) showErrors({ [id]: "" }); }
@@ -1426,7 +1377,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!document.getElementById("help-sheet")?.hidden) closeHelp();
-    ["quick-dialog", "confirm-dialog", "sync-dialog"].forEach(id => { const d = document.getElementById(id); if (d && !d.hidden) closeDialog(id); });
+    ["confirm-dialog", "sync-dialog"].forEach(id => { const d = document.getElementById(id); if (d && !d.hidden) closeDialog(id); });
     if (document.getElementById("nearby-dialog")) ACTIONS["close-nearby"]();
     if (document.getElementById("compare-dialog")) ACTIONS["close-compare"]();
     if (document.getElementById("many-dialog")) ACTIONS["close-many"]();
