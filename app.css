@@ -926,7 +926,7 @@ body { display: flex; align-items: center; justify-content: center; min-height: 
 /* Search screen: back arrow and "Search" title share the app bar row */
 .app-bar:has(.bar-title) { position: relative; justify-content: flex-start; }
 .bar-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.bar-title { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-weight: 700; font-size: 24px; line-height: 28px; color: var(--primary-2); }
+.bar-title { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; color: var(--primary-2); }
 .bar-title:focus { outline: none; }
 .app-bar:has(.bar-title) .back-btn { width: 32px; justify-content: center; }
 .body-search { padding-top: 0; }
@@ -961,3 +961,33 @@ body { display: flex; align-items: center; justify-content: center; min-height: 
 .app-bar:has(.bar-title) .back-btn { width: auto; justify-content: flex-start; }
 .hc3 .hh-name:has(.head-pill) { display: flex; align-items: center; gap: 8px; }
 .hh-name-text { min-width: 0; }
+
+/* Head of household / individual form: tighter vertical spacing */
+.body-individual { padding-top: 0; }
+.body-individual .card { margin-top: 8px; padding: 12px; }
+.body-individual .field { margin-top: 10px; }
+.body-individual .card .field:first-child { margin-top: 0; }
+.body-individual .field-label { margin-bottom: 2px; line-height: 20px; }
+.body-individual .card #p-idnumber-wrap > .field { margin-top: 10px; }
+.body-individual .secondary-container { padding: 8px; }
+.body-individual .or-divider { margin-top: 4px; line-height: 18px; }
+.body-individual .age-grid { gap: 12px; }
+.body-individual .dob-age .field-label { margin-bottom: 2px; }
+
+/* Labels sit on the same line as their controls */
+.body-individual .field { display: grid; grid-template-columns: 104px 1fr; column-gap: 8px; align-items: center; }
+.body-individual .field > .field-label { margin: 0; font-size: 15px; line-height: 20px; }
+.body-individual .field > .field-error, .body-individual .field > .field-help { grid-column: 2; }
+.body-individual #p-age-group > .secondary-container, .body-individual #p-age-group > .field-error { grid-column: 1 / -1; }
+.body-individual .dob-age { display: grid; grid-template-columns: 95px 1fr; column-gap: 8px; row-gap: 0; align-items: center; }
+.body-individual .dob-age .field-label { margin: 0; font-size: 15px; line-height: 20px; }
+.body-individual .age-fieldset { display: contents; }
+.body-individual .or-divider { grid-column: 1 / -1; margin: 0; padding: 4px 0; line-height: 18px; text-align: center; }
+.body-individual #p-gender-group .secondary-container { padding: 8px; }
+.bar-title { white-space: nowrap; }
+.body-individual .field > .gps { grid-column: 2; margin-top: 2px; font-size: 13px; line-height: 17px; }
+.body-individual .counter { min-width: 0; }
+.body-individual .page-title { margin-top: 2px; }
+.loc-acc { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; line-height: 19px; color: var(--success); }
+.loc-acc svg { width: 16px; height: 16px; }
+.body-individual .page-title { text-align: center; }

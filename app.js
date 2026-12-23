@@ -29,7 +29,7 @@
     home:       { name: "Home", desc: "Check the data on this device before you start." },
     search:     { name: "Search Beneficiary", desc: "Search for the household by the name of any member." },
     household:  { name: "Household Details", desc: "Add the number of members. The household coordinates are captured automatically." },
-    hoh:        { name: "Head of Household Details", desc: "Add the details of the household head." },
+    hoh:        { name: "Household Details", desc: "Add the details of the household head." },
     overview:   { name: "Household Overview", desc: "See everyone in this household and record vaccinations." },
     individual: { name: "Individual Details", desc: "Add the details of the person you are registering." },
     matches:    { name: "Existing Matches", desc: "Select the record that matches the person you are registering." },
@@ -92,7 +92,7 @@
     { id: "p-72", name: "Awa Bah", gender: "Female", age: Y(2, 6), status: "done", servedAt: "Today, 09:05", servedBy: "S. Turay", servedWhere: "Sorie Bah’s household", linkedTo: "p-32" }
   ] });
 
-  const ID_TYPES = ["National ID", "Birth certificate", "Not available"];
+  const ID_TYPES = ["National ID", "Birth certificate", "None"];
   const FLAG_SERVED_REASONS = ["Wrong child marked as vaccinated", "Child was not vaccinated", "Other"];
   const HEAD_MIN_MONTHS = 18 * 12;   // household head must be 18 or older
   const CHECKLIST = [
@@ -136,7 +136,7 @@
   const isServed = p => p.status === "done" || (linkedOf(p) || {}).status === "done";
 
   // ---------- Session state ----------
-  const blankPerson = () => ({ name: "", isHead: false, idType: "", idNumber: "", dob: "", years: "", months: "", gender: "" });
+  const blankPerson = () => ({ name: "", isHead: false, idType: "None", idNumber: "", dob: "", years: "", months: "", gender: "" });
   const state = {
     route: "home",
     history: [],
@@ -398,21 +398,20 @@
   function dobAgeField(p) {
     const err = state.errors["p-age"], inv = err ? "invalid" : "";
     return `<div class="field" id="p-age-group">
-      <p class="field-label" id="p-age-label">Date of birth or age${reqMark(true)}</p>
-      <div class="dob-age secondary-container" role="group" aria-labelledby="p-age-label">
+      <div class="dob-age secondary-container" role="group" aria-label="Date of birth or age">
         <label class="field-label" for="p-dob">Date of birth</label>
         <div class="date-wrap">
           <input class="input date-input ${inv} ${p.dob ? "" : "is-empty"}" id="p-dob" type="date" value="${esc(p.dob)}" max="${isoDate(new Date())}" aria-describedby="p-age-err" />
           ${ICON.calendar}
         </div>
-        <p class="or-divider" aria-hidden="true">(or)</p>
-        <fieldset class="age-fieldset">
-          <legend class="field-label">Age</legend>
+        <p class="or-divider" aria-hidden="true">or</p>
+        <div class="age-fieldset" role="group" aria-label="Age">
+          <p class="field-label">Age</p>
           <div class="age-grid">
             <input class="input ${inv}" id="p-years" inputmode="numeric" maxlength="3" placeholder="Years" aria-label="Age in years" value="${esc(p.years)}" aria-describedby="p-age-err" />
             <input class="input ${inv}" id="p-months" inputmode="numeric" maxlength="2" placeholder="Months" aria-label="Age in months" value="${esc(p.months)}" aria-describedby="p-age-err" />
           </div>
-        </fieldset>
+        </div>
       </div>
       ${errorText("p-age", err)}
     </div>`;
@@ -569,7 +568,7 @@
       };
     },
 
-    // W4
+    // W4 (no longer a separate step: its fields are part of the head of household form)
     household() {
       const d = state.draftHH;
       const err = state.errors["hh-size"], n = Number(d.size) || 0;
@@ -643,19 +642,20 @@
     individual() {
       const p = state.person;
       return {
-        tag: ASSIGNED_AREA,
+        tag: state.draftHH ? undefined : ASSIGNED_AREA,
         body: `${title(screen().name)}
           <div class="card">
-            ${textField({ id: "p-name", label: state.draftHH ? "Name of the household head" : "Name of the individual", value: p.name, required: true })}
+                        ${textField({ id: "p-name", label: state.draftHH ? "Name" : "Name of the individual", value: p.name, required: true })}
             ${selectField({ id: "p-idtype", label: "ID type", value: p.idType, options: ID_TYPES, required: true })}
-            <div id="p-idnumber-wrap" ${p.idType === "Not available" ? "hidden" : ""}>${textField({ id: "p-idnumber", label: "ID number", value: p.idNumber, required: true })}</div>
+            <div id="p-idnumber-wrap" ${p.idType === "None" ? "hidden" : ""}>${textField({ id: "p-idnumber", label: "ID number", value: p.idNumber, required: true })}</div>
             ${dobAgeField(p)}
-            <fieldset class="field plain-fieldset" id="p-gender-group">
-              <legend class="field-label">Gender</legend>
+            <div class="field plain-fieldset" id="p-gender-group" role="group" aria-labelledby="p-gender-label">
+              <p class="field-label" id="p-gender-label">Gender</p>
               <div class="secondary-container radios toggle">
                 ${["Female", "Male"].map(o => `<label class="toggle-opt"><input type="radio" name="p-gender" value="${o}" ${o === p.gender ? "checked" : ""}/><span>${o}</span></label>`).join("")}
               </div>
-            </fieldset>
+            </div>
+            ${state.draftHH ? `<p class="loc-acc">${ICON.gps}Location accuracy: 6 m</p>` : ""}
           </div>
           ${state.compareOpen ? compareDialogHtml() : ""}
           ${state.manyOpen ? manyDialogHtml() : ""}
@@ -783,7 +783,7 @@
       ["Gender", e.gender || "–", p.gender || "–", !!(e.gender && p.gender && e.gender !== p.gender)],
       ["Age", ageLabel(e.age), ageLabel(newAge), e.age !== newAge],
       ["Date of Birth", memberDob(e), fmtDob(p.dob), memberDob(e).slice(3) !== fmtDob(p.dob).slice(3)],
-      ["ID Number", e.idNumber || "–", p.idType === "Not available" ? "–" : p.idNumber || "–", !!(e.idNumber && p.idNumber && e.idNumber !== p.idNumber)]
+      ["ID Number", e.idNumber || "–", p.idType === "None" ? "–" : p.idNumber || "–", !!(e.idNumber && p.idNumber && e.idNumber !== p.idNumber)]
     ];
     return `<div class="dialog-backdrop" id="compare-dialog">
       <div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="pm-title" aria-describedby="pm-desc">
@@ -1022,7 +1022,7 @@
       </header>
       ${inner ? `<div class="app-bar is-compact">
           <button class="back-btn" data-action="back" aria-label="Back">${ICON.back}Back</button>
-          ${state.route === "search" ? `<h1 class="bar-title" id="page-title" tabindex="-1">Search</h1>` : ""}
+          ${barTitle() ? `<h1 class="bar-title" id="page-title" tabindex="-1">${esc(barTitle())}</h1>` : ""}
         </div>${state.route === "overview" ? "" : sysBanner()}` : ""}
       <div class="body body-${state.route}" id="screen-body">${view.tag ? tagPill(view.tag) : ""}${withDescription(view.body)}</div>
       ${view.footer ? `<footer class="footer">${view.footer}</footer>` : ""}
@@ -1045,7 +1045,10 @@
   }
 
   // Page description sits directly under the page title (same pattern as polio-app).
+  // Screens whose title sits in the top bar, beside the Back button.
+  const barTitle = () => (state.route === "search" ? "Search" : "");
   function withDescription(body) {
+    if (barTitle() || (state.route === "individual" && state.draftHH)) return body;
     if (["home", "success", "matches", "hhMatches", "search"].includes(state.route)) return body;
     return body.replace("</h1>", `</h1><p class="page-desc" id="page-desc">${esc(screen().desc)}</p>`);
   }
@@ -1122,7 +1125,7 @@
     const p = state.person;
     const rec = {
       id: `p-${Date.now()}`, name: p.name.trim(), gender: p.gender, age: personMonths(p), head: p.isHead,
-      idNumber: p.idType === "Not available" ? "" : p.idNumber.trim(),
+      idNumber: p.idType === "None" ? "" : p.idNumber.trim(),
       status: personMonths(p) < 60 ? "pending" : undefined,
       meta: { collector: "You", round: 2, tags: recordTags(), at: new Date().toISOString() },
       ...extra
@@ -1200,7 +1203,9 @@
       state.draftHH = { size: "1", searchTerm: state.query.trim(), candidates: hits.map(h => h.h.id) };
       store.log.push({ term: state.query.trim(), shown: hits.length, at: new Date().toISOString() }); save();
       nearby = [];
-      go("household");
+      // One page for the household and its head: members, coordinates, then the head's details.
+      state.person = { ...blankPerson(), name: state.draftHH.searchTerm, isHead: true };
+      go("individual");
     },
 
     // W4
@@ -1250,7 +1255,7 @@
       const ok = showErrors({
         "p-name": p.name.trim() ? "" : "Enter the name of the individual",
         "p-idtype": p.idType ? "" : "Select the ID type",
-        "p-idnumber": p.idType === "Not available" || p.idNumber.trim() ? "" : "Enter the ID number",
+        "p-idnumber": p.idType === "None" || p.idNumber.trim() ? "" : "Enter the ID number",
         "p-age": ageErr
       });
       if (!ok) return;
@@ -1356,7 +1361,7 @@
     if (t.id === "search-input") { state.query = t.value; refreshSearch(); return; }
     const key = t.type === "radio" ? t.name : t.id;
     if (FIELD_MAP[key]) { FIELD_MAP[key](t.value); clearError(key); }
-    if (key === "p-idtype") document.getElementById("p-idnumber-wrap").hidden = t.value === "Not available";
+    if (key === "p-idtype") document.getElementById("p-idnumber-wrap").hidden = t.value === "None";
     if (key === "p-dob") {
       const a = t.value ? ageFromDob(t.value) : { years: "", months: "" };
       if (a) { Object.assign(state.person, a); document.getElementById("p-years").value = a.years; document.getElementById("p-months").value = a.months; }
