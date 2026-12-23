@@ -438,31 +438,29 @@
     const n = Math.max(h.size || 0, h.members.length), open = openFamilies.has(h.id);
     const uid = `${h.id}-${person.id || "head"}`;
     const ok = matchTag === "Exact match";
+    const isHead = person.name === h.head;
+    const openBtn = `<button class="btn btn-secondary hc3-open" data-action="open-hh" data-id="${h.id}" ${pid ? `data-pid="${pid}"` : ""} aria-describedby="hh-${uid}">Record</button>`;
     return `<li><article class="hh-card hc2 hc3" aria-labelledby="hh-${uid}">
-      <div class="hc2-top">
-        <div class="hc3-id">
-          <h3 class="hh-name" id="hh-${uid}">${q ? highlight(person.name, q) : esc(person.name)}</h3>
-          <span class="hc3-dist">${ICON.pin}${h.m} m away</span>
-        </div>
-        ${matchTag ? `<span class="hh-badge ${ok ? "badge-ok" : "badge-warn"}">${ok ? ICON.ok : ICON.warn}${esc(matchTag)}</span>` : ""}
+      <div class="hc2-top hc3-top">
+        <h3 class="hh-name" id="hh-${uid}"><span class="hh-name-text">${q ? highlight(person.name, q) : esc(person.name)}</span>${isHead ? `<span class="head-pill">Head</span>` : ""}</h3>
+        <span class="hc3-dist">${ICON.pin}${h.m} m away</span>
       </div>
-      <ul class="hc2-lines hc3-lines">
-        <li>${ICON.person}<span>${esc(h.head)} <span class="hc2-muted">(Household head)</span></span></li>
+      ${matchTag ? `<div class="hc3-tagrow"><span class="hh-badge ${ok ? "badge-ok" : "badge-warn"}">${ok ? ICON.ok : ICON.warn}${esc(matchTag)}</span></div>` : ""}
+      ${isHead && n !== 1 ? "" : `<ul class="hc2-lines hc3-lines">
+        ${!isHead ? `<li>${ICON.person}<span class="head-line"><span class="head-name">${esc(h.head)}</span><span class="head-pill">Head</span></span></li>` : ""}
         ${n === 1 ? `<li>${ICON.house}<span>1 Member</span></li>` : ""}
-      </ul>
-      ${n === 1 ? "" : `<div class="hc3-box">
+      </ul>`}
+      ${n === 1 ? "" : `<div class="hc3-row"><div class="hc3-box">
         <button class="hc2-acc" data-action="toggle-family" data-id="${h.id}" aria-expanded="${open}" aria-controls="fam-${uid}">${ICON.house}<span>${n} ${n === 1 ? "Member" : "Members"}</span>${ICON.chevDown}</button>
+      </div>${openBtn}</div>
         <div class="hc-fam hc2-fam" id="fam-${uid}" ${open ? "" : "hidden"}>
           <table class="hc-table">
             <caption class="sr-only">Members of ${esc(h.head)}’s household</caption>
             <thead><tr><th scope="col">Beneficiary</th><th scope="col">Age</th><th scope="col">Gender</th></tr></thead>
             <tbody>${h.members.map(p => `<tr class="${p.id === person.id && !p.head ? "is-match" : ""}"><th scope="row">${esc(p.name)}</th><td>${esc(ageShort(p.age))}</td><td>${esc(p.gender || "–")}</td></tr>`).join("")}</tbody>
           </table>
-        </div>
-      </div>`}
-      <div class="hc3-foot">
-        <button class="btn btn-secondary hc3-open" data-action="open-hh" data-id="${h.id}" ${pid ? `data-pid="${pid}"` : ""} aria-describedby="hh-${uid}">Open Household</button>
-      </div>
+        </div>`}
+      ${n === 1 ? `<div class="hc3-foot">${openBtn}</div>` : ""}
     </article></li>`;
   }
 
@@ -560,8 +558,7 @@
     // W2 + W3
     search() {
       return {
-        body: `${title("Search Beneficiary")}
-          <div class="search" role="search">
+        body: `<div class="search" role="search">
             <label class="sr-only" for="search-input">Name of the beneficiary</label>
             <div class="search-box">${ICON.search}
               <input class="input search-input" id="search-input" type="search" placeholder="To start, enter the name of the beneficiary" value="${esc(state.query)}" autocomplete="off" />
@@ -824,7 +821,7 @@
       if (q) return meta;
       const near = deviceHouseholds().filter(h => h.m <= NEARBY_LIST_M).sort((a, b) => a.m - b.m);
       const people = near.reduce((s, h) => s + Math.max(h.size || 0, h.members.length), 0);
-      return `<p class="search-meta" role="status">${people} ${people === 1 ? "beneficiary" : "beneficiaries"} found nearby</p>
+      return `<p class="search-meta" role="status">${people} ${people === 1 ? "beneficiary" : "beneficiaries"} in ${near.length} ${near.length === 1 ? "household" : "households"} found nearby</p>
         <ul class="hh-list">${near.map(h => householdCard(h)).join("")}</ul>`;
     }
     if (!hits.length) {
@@ -839,7 +836,7 @@
       <p class="none-line">Not in this list? Register a new beneficiary.</p>`;
   }
   // Register unlocks only once a search has run.
-  const searchFooterHtml = () => `<button class="btn btn-primary" id="register-btn" data-action="register" ${searchHouseholds(state.query.trim()) ? "" : "disabled"}>${ICON.personAdd}Register New Beneficiary</button>
+  const searchFooterHtml = () => `<button class="btn btn-primary" id="register-btn" data-action="register" ${searchHouseholds(state.query.trim()) ? "" : "disabled"}>${ICON.personAdd}Register New</button>
     <button class="btn btn-secondary" data-action="not-in-prototype">${ICON.qr}Scan QR Code</button>`;
   function refreshSearch() {
     document.getElementById("search-results").innerHTML = searchResultsHtml();
@@ -1024,7 +1021,8 @@
         <button class="area-btn" data-action="not-in-prototype" aria-haspopup="menu">${esc(ASSIGNED_AREA)}${ICON.caret}</button>
       </header>
       ${inner ? `<div class="app-bar is-compact">
-          <button class="back-btn" data-action="back">${ICON.back}Back</button>
+          <button class="back-btn" data-action="back" aria-label="Back">${ICON.back}Back</button>
+          ${state.route === "search" ? `<h1 class="bar-title" id="page-title" tabindex="-1">Search</h1>` : ""}
         </div>${state.route === "overview" ? "" : sysBanner()}` : ""}
       <div class="body body-${state.route}" id="screen-body">${view.tag ? tagPill(view.tag) : ""}${withDescription(view.body)}</div>
       ${view.footer ? `<footer class="footer">${view.footer}</footer>` : ""}
@@ -1048,7 +1046,7 @@
 
   // Page description sits directly under the page title (same pattern as polio-app).
   function withDescription(body) {
-    if (["home", "success", "matches", "hhMatches"].includes(state.route)) return body;
+    if (["home", "success", "matches", "hhMatches", "search"].includes(state.route)) return body;
     return body.replace("</h1>", `</h1><p class="page-desc" id="page-desc">${esc(screen().desc)}</p>`);
   }
 

@@ -922,3 +922,42 @@ body { display: flex; align-items: center; justify-content: center; min-height: 
 #compare-dialog .pm-scroll::-webkit-scrollbar-thumb { background: #C4C4C4; border-radius: 2px; }
 #compare-dialog .pm-scroll .pm-table { margin: 0; }
 #compare-dialog .dialog-actions { position: static; margin: 0; padding: 0; }
+
+/* Search screen: back arrow and "Search" title share the app bar row */
+.app-bar:has(.bar-title) { position: relative; justify-content: flex-start; }
+.bar-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.bar-title { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-weight: 700; font-size: 24px; line-height: 28px; color: var(--primary-2); }
+.bar-title:focus { outline: none; }
+.app-bar:has(.bar-title) .back-btn { width: 32px; justify-content: center; }
+.body-search { padding-top: 0; }
+.body-search .page-desc { margin-top: 0; }
+
+/* Card top: name left, distance right; match tag on its own row below */
+.hc3 .hc3-top { align-items: flex-start; justify-content: space-between; gap: 8px; }
+.hc3 .hc3-top .hh-name { flex: 1 1 auto; }
+.hc3 .hc3-top .hc3-dist { flex: none; margin-top: 3px; white-space: nowrap; font-size: 14px; line-height: 18px; gap: 4px; }
+.hc3 .hc3-top .hc3-dist svg { width: 16px; height: 16px; }
+.hc3-tagrow { padding: 0 12px; margin-top: 6px; }
+
+/* Head pill beside the name; Record button sits right of the Members dropdown */
+.head-pill { display: inline-block; vertical-align: middle; height: 20px; padding: 0 8px; border-radius: 10px; background: #E3F1E6; color: #1B6B35; font-family: 'Roboto', sans-serif; font-size: 12px; line-height: 20px; font-weight: 600; }
+.hc3-row { display: flex; align-items: flex-start; gap: 14px; margin: 12px 12px 12px; }
+.hc3-row .hc3-box { flex: 1 1 auto; min-width: 0; margin: 0; }
+.hc3-row .hc3-open { flex: none; width: auto; height: 40px; padding: 0 16px; font-size: 15px; }
+
+/* Search footer: Register New and Scan QR Code side by side */
+.footer:has(#register-btn) { flex-direction: row; gap: 8px; }
+.footer:has(#register-btn) .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+
+/* Members table opens full card width, below the Members / Record row */
+.hc3 .hc3-row + .hc2-fam { margin: 0 12px 12px; padding: 0; }
+.hc3 .hc3-row + .hc2-fam .hc-table { width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+.hc3-row:has(.hc2-acc[aria-expanded="true"]) { margin-bottom: 8px; }
+.hc3-row .hc2-acc[aria-expanded="true"] { border-radius: 0; }
+
+.head-pill { white-space: nowrap; flex: none; }
+.head-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.head-line .head-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-bar:has(.bar-title) .back-btn { width: auto; justify-content: flex-start; }
+.hc3 .hh-name:has(.head-pill) { display: flex; align-items: center; gap: 8px; }
+.hh-name-text { min-width: 0; }
